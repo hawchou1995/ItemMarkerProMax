@@ -1,0 +1,82 @@
+{
+  "model": "qwen3-vl-plus",
+  "method": "vision review of the final pixels (A raw / B 256 sprite / C 64px); colour statistics never substitute a verdict",
+  "vision": {
+    "model": "qwen3-vl-plus",
+    "reviewed": 41,
+    "pass": 41,
+    "fail": []
+  },
+  "tints": {
+    "contract": "v3-expected-colours-from-settings; all-members-must-answer; bare-wu-only; separability-only-between-distinct-colours",
+    "families": 9,
+    "pass": 9,
+    "fail": [],
+    "hsu": {
+      "verdict": "PASS",
+      "scores": {
+        "separable": 5,
+        "legible": 5,
+        "answered": 7,
+        "mismatchMentions": 0,
+        "noInvisible": true
+      },
+      "before": {
+        "green": "27AA7A",
+        "brown": "993710",
+        "renderedDE": 68.0,
+        "brownLstar": 24,
+        "separable": 2
+      },
+      "after": {
+        "green": "2FD79C",
+        "brown": "B84A14",
+        "renderedDE": 78.2,
+        "brownLstar": 31,
+        "separable": 5
+      },
+      "groups": {
+        "2FD79C": [
+          137,
+          141,
+          143,
+          170
+        ],
+        "B84A14": [
+          145,
+          175,
+          177
+        ]
+      },
+      "note": "same-colour members were never split; only the two legal groups moved"
+    }
+  },
+  "redrawn": {
+    "microdrive": {
+      "seed": 2026103001,
+      "why": "detached 31-cell block above the body, no spool disc"
+    },
+    "glp2": {
+      "seed": 2026103011,
+      "why": "cap joined to the body by sub-cell geometry -> 1-row gap"
+    },
+    "tripmineglue": {
+      "seed": 2026103021,
+      "why": "detached 2x2 block; the first redraw lost the L-clamp and trigger, the second keeps both"
+    },
+    "plant": {
+      "seed": 2026103013,
+      "why": "isolated cell plus two stray interior holes; joins are now two blocks thick"
+    }
+  },
+  "tintRetune": {
+    "93": "D6A72C -> FFC24D (gold)",
+    "94": "A86A43 -> 8A5A3B (brown)",
+    "test": "tests/test_minecraft_icon_style.py::test_runtime_tint_contract"
+  },
+  "rejectedModelClaims": [
+    "independent visual review answer2-dark-41 was a 5/5 blanket score and claimed Shared_DataSphere is tri-colour; the sprite measures maxChroma=0, so the score was not used",
+    "answer2-light-41 was unusable (called the keycard a quartz block, invented 2px baseplates that the alpha histogram excludes)",
+    "answer-families-2/3 claimed same-colour members looked different; same tint times the same sprite is byte-identical"
+  ]
+}

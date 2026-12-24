@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net6.0</TargetFramework>
+    <AssemblyName>ItemMarkerProMax</AssemblyName>
+    <RootNamespace>ItemMarkerProMax</RootNamespace>
+    <LangVersion>10.0</LangVersion>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <Version>1.5.3</Version>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <DebugType Condition="'$(Configuration)' == 'Release'">none</DebugType>
+    <GTFO_DIR Condition="'$(GTFO_DIR)' == ''">C:\Program Files (x86)\Steam\steamapps\common\GTFO</GTFO_DIR>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Remove="tests/**/*.cs;Thunderstore/**/*.cs;artifacts/**/*.cs;reports/**/*.cs" />
+    <GameAssembly Include="$(GTFO_DIR)\BepInEx\core\*.dll" Exclude="$(GTFO_DIR)\BepInEx\core\dobby.dll" />
+    <GameAssembly Include="$(GTFO_DIR)\BepInEx\interop\*.dll" />
+    <Reference Include="@(GameAssembly)"><Private>false</Private></Reference>
+    <!-- Hard dependency: HawChow.HawCore 1.1.0 (Steam lobby capability discovery, per-teammate handshake, session
+         send/receive and gating live in HawCore.dll). The DLL is a package dependency, not bundled with this mod. -->
+    <ProjectReference Include="..\HawCore\HawCore.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- The archived Localization/*.json ships inside the assembly; no extra file on disk. -->
+    <EmbeddedResource Include="Localization\*.json">
+      <LogicalName>Hikaria.ItemMarker.Localization.%(Filename)%(Extension)</LogicalName>
+    </EmbeddedResource>
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Icon groups are plain folders under Assets/icons; copy them next to the DLL so a local bin/Release run can
+         select any group instead of only the packaged Thunderstore layout. -->
+    <None Update="Assets\**\*.png" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Settings\**\*.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

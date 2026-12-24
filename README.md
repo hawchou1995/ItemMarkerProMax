@@ -1,0 +1,73 @@
+# ItemMarkerProMax
+
+为 GTFO 中已发现的物品和关卡设施显示导航标记的 BepInEx IL2CPP 插件。当前版本 **1.5.3**，基于上游 **Hikaria ItemMarker 1.1.0** 移植并独立维护。
+
+- Thunderstore：`HawChow-ItemMarkerProMax`
+- 上游项目：[Mamizu1028/GTFO_ItemMarker](https://github.com/Mamizu1028/GTFO_ItemMarker)（作者 Hikaria / Mamizu1028，上游版本 1.1.0，移植基准提交 `5b147221326d48402a874e2f625c63f6ef15b871`）
+- 前置核心：[HawCore](https://github.com/hawchou1995/HawCore)（Thunderstore 包 `HawChow-HawCore-1.1.8`，GUID `HawChow.HawCore`）
+
+## 功能概览
+
+- 为已发现的资源包、消耗品、任务物品、钥匙卡以及终端、反应堆、舱门控制器、发电机、HSU、HSU 激活器、安全门、消毒站等关卡设施显示导航标记。
+- 内置 `Helldivers2V2`（默认）、`Helldivers2`、`Minecraft` 三套 256×256 图标组，各 43 张设计图覆盖 66 条物品定义；保留上游 9 张根目录图标供原生图标模式使用。
+- 支持在关卡内随时开关物品标记；关闭后隐藏标记，重新开启时按当前发现状态显示。
+- 支持会话标记共享：通过 HawCore 的大厅能力发现、Steam 握手与门控收发标记。双方版本需支持对应条目，共享不传输图片，接收方使用自己配置的图标组。
+
+## 安装与依赖
+
+- 依赖 `BepInEx-BepInExPack_GTFO-3.2.4` 与 `HawChow-HawCore-1.1.8`（硬依赖，缺少 HawCore 时 BepInEx 拒绝加载本模组）。包内不附带第二份 `HawCore.dll`。
+- 安装包内 `BepInEx/plugins/ItemMarkerProMax/ItemMarkerProMax.dll` 与随附 `Assets`、`Settings` 到游戏对应目录即可。
+- 配置保存在 HawCore 全局模组配置中（`%USERPROFILE%/AppData/LocalLow/GTFO_HawCore/ItemMarkerProMax.cfg`），所有游戏档位共用一份；旧版 `BepInEx/config/QingJu.ItemMarkerProMax.cfg` 只读，不会被改写。
+
+## 配置与热重载说明
+
+- 主要配置在「模组设置 → 辅助 → ItemMarkerProMax」中调整。透明度倍率 `[Markers] OpacityMultiplier` 默认为 0.80，图标倍率 `[Markers] IconScaleMultiplier` 默认为 0.85（0.4 × 0.85 = 0.34）。
+- 图标画布已归一化：`Managers/IconManager.cs` 按 `max(宽,高) / 4` 推导 `pixelsPerUnit`，使本模组加载的 sprite 最长边对应 4 世界单位，256×256 原图对应 64 ppu；非方形图保持原比例。
+- 标题按各类型旧基准补偿：普通标记按旧 0.4 基准，安全门基准 `0.275`，标题尺寸为 `0.275 × 1.75 = 0.48125`。安全门尺寸为 0.34 时仍保持该标题基准。
+- 配置热重载由插件每 0.5 s 轮询一次文件变更，保存后数秒内生效。成功日志前缀为 `[DIAG] config reloaded:`，失败日志前缀为 `config reload failed; the values already in effect stay and the next poll retries: `，失败时保留已生效数值并在下一轮重试。
+- 组名未知、含路径分隔符或图标目录缺失时不会借用其它组，标记保持游戏原生图标；改回合法组名后数秒内恢复，补回缺失的图标组目录后也会自动加载。
+- 同距离下跨图标风格是否屏幕等大：屏幕像素等大尚未实现、未实测，实际观感以游玩为准。
+
+## 从源码构建
+
+工程目标框架为 `net6.0`，使用 C# 10。编译需要 GTFO 的 BepInEx `core` 与 `interop` 程序集，以及同级目录中的 HawCore 源码工程：
+
+1. 将本仓库克隆为 `ItemMarkerProMax`，并将公共仓库 [hawchou1995/HawCore](https://github.com/hawchou1995/HawCore) 克隆到与它同级的 `HawCore` 目录（工程通过 `<ProjectReference Include="..\HawCore\HawCore.csproj" />` 引用 HawCore 源码，而不是复制预编译 DLL）。
+2. 指定含 `BepInEx/core` 和 `BepInEx/interop` 的 GTFO 目录执行构建（示例中的路径请替换为你自己的目录）：
+
+```powershell
+dotnet build .\ItemMarkerProMax.csproj -c Release -p:GTFO_DIR=<你的 GTFO 目录>
+```
+
+也可通过环境变量或参数让验证脚本使用同一目录。发布构建关闭 PDB 生成，输出的 `ItemMarkerProMax.dll` 位于 `bin/Release/`。
+
+## 测试与打包验证
+
+运行离线验证脚本（需要 PowerShell、.NET SDK 与安装了 Pillow 的 `python`）：
+
+```powershell
+.\scripts\Verify.ps1 -GameDir <你的 GTFO 目录>
+```
+
+`Verify.ps1` 会依次执行 Minecraft 图标风格 Python 单元测试、Release 构建、`tests/ItemMarkerProMax.Tests.csproj` 自动化断言、包身份与图标哈希核对。也可以单独运行 C# 测试：
+
+```powershell
+dotnet run --project .\tests\ItemMarkerProMax.Tests.csproj -c Release -p:GTFO_DIR=<你的 GTFO 目录> -- .
+```
+
+确认验证通过后，可用 `.\scripts\Build-Package.ps1 -GameDir <你的 GTFO 目录> -OutputFile <输出 ZIP 路径>` 生成 Thunderstore 布局的 ZIP（输出目录默认使用 `PI_SCRATCH_DIR`，未设置时回退到系统临时目录）。本仓库不跟踪 `bin/`、`obj/`、`artifacts/` 或历史 ZIP 构建产物；也可直接在 Release 页面下载已核验的发布包。
+
+## 目录结构
+
+- `Features/`、`Handlers/`、`Managers/`：上游移植的功能、标记实现与图标管理。
+- `Framework/`、`SessionMarks/`：BepInEx 宿主适配、图标组选择与热重载策略、会话标记共享逻辑。
+- `Localization/`：随程序集嵌入的本地化 JSON（保留上游字节）。
+- `Assets/icons/`、`Settings/`：内置图标组与 66 条物品定义。
+- `Thunderstore/`：包清单、说明文档、更新日志与列表图标。
+- `scripts/`、`tests/`、`port-manifest.json`、`reports/icon-themes/`：图标设计规格、验证与打包脚本、自动化测试、上游移植映射及图标来源记录。
+
+## 上游映射、素材与许可说明
+
+- `port-manifest.json` 记录 17 个上游源文件与本地文件的 SHA-256 映射、22 处补丁目标、2 份本地化文件和 53 项上游资源哈希，测试会逐项核对映射完整性。
+- 上游仓库与本移植均未附带开源许可证文件，本仓库不代为选择或添加许可证；上游代码相关权利归原作者 Hikaria / Mamizu1028 所有，引用或再分发时请自行确认上游授权。
+- 图标说明：根目录 9 张 128×128 图标沿用上游素材（哈希基线见 `tests/legacy-root-icons.json`）；Helldivers2 / Helldivers2V2 图标组为对应主题素材，哈希基线见 `tests/helldivers-icons.json`；Minecraft 主题 43 张设计图的生成与映射记录见 `reports/icon-themes/` 与 `scripts/icon-designs.json`（生成记录中的 `http://127.0.0.1:8188` 仅为当时本地 ComfyUI 接口记录，非运行期网络请求）。相关游戏名称与图标主题权利归各自权利人所有。

@@ -1,0 +1,659 @@
+{
+  "theme": "Minecraft",
+  "reviewedPngCount": 43,
+  "designs": 43,
+  "criteria": [
+    "256x256 RGBA",
+    "8px logical pixel grid (32x32), content inside 28 cells",
+    "binary alpha with transparent corners",
+    "shared family sprites colourless on ramp [58, 88, 112, 138, 164, 186, 200, 222, 240, 255]",
+    "independent sprites at most 14 colours"
+  ],
+  "icons": [
+    {
+      "file": "030_CONSUMABLE_FlashlightMedium.png",
+      "designId": "flashlight",
+      "neutral": false,
+      "blocks": 13,
+      "colors": 13,
+      "bounds": [
+        16,
+        96,
+        240,
+        160
+      ],
+      "opaquePercent": 15.14,
+      "sha256": "5CB4ECF20B2AFF7BE5AF0FC86AC169CC3AF9F0A2DC4C23E7F7998987E80033AD"
+    },
+    {
+      "file": "101_AmmoPackWeapon.png",
+      "designId": "ammopackweapon",
+      "neutral": false,
+      "blocks": 13,
+      "colors": 13,
+      "bounds": [
+        16,
+        24,
+        240,
+        232
+      ],
+      "opaquePercent": 66.41,
+      "sha256": "701F4D5220E3BD531DDC039A6A035434B1AC46EA7CBF38900F69F43A2F23B43E"
+    },
+    {
+      "file": "102_MediPack.png",
+      "designId": "medipack",
+      "neutral": false,
+      "blocks": 13,
+      "colors": 13,
+      "bounds": [
+        16,
+        40,
+        240,
+        216
+      ],
+      "opaquePercent": 51.37,
+      "sha256": "D5E54F352CF649E1F15E3ADE8372BEFC2A90572D7BC8F4210999DCA7F64762FC"
+    },
+    {
+      "file": "113_CONSUMABLE_Flare.png",
+      "designId": "flare",
+      "neutral": false,
+      "blocks": 13,
+      "colors": 13,
+      "bounds": [
+        88,
+        16,
+        168,
+        240
+      ],
+      "opaquePercent": 18.36,
+      "sha256": "03F7B53133107993642101B7213560F8FDBE50D72C35E425B2402FB2AA665467"
+    },
+    {
+      "file": "115_CONSUMABLE_GlueGrenade.png",
+      "designId": "cfoam",
+      "neutral": false,
+      "blocks": 13,
+      "colors": 13,
+      "bounds": [
+        16,
+        16,
+        240,
+        232
+      ],
+      "opaquePercent": 54.2,
+      "sha256": "40655BE11FCF2CCC873FC44873E9A0505A2F22267799C72B3D460C163966B564"
+    },
+    {
+      "file": "116_CONSUMABLE_LockMelter.png",
+      "designId": "lockmelter",
+      "neutral": false,
+      "blocks": 13,
+      "colors": 13,
+      "bounds": [
+        16,
+        16,
+        240,
+        232
+      ],
+      "opaquePercent": 42.29,
+      "sha256": "FC10C40A776E2F44AEA4494820524D25DB0199998110A56DF24A812280933F14"
+    },
+    {
+      "file": "117_CONSUMABLE_FogRepeller.png",
+      "designId": "fogrepeller",
+      "neutral": false,
+      "blocks": 13,
+      "colors": 13,
+      "bounds": [
+        24,
+        16,
+        232,
+        240
+      ],
+      "opaquePercent": 54.0,
+      "sha256": "794ACF5F8A7B9CD19CB40AFEAC95BBFC35BEDFC38EBF698F08472DD7D9F4886F"
+    },
+    {
+      "file": "127_AmmoPackTool.png",
+      "designId": "ammopacktool",
+      "neutral": false,
+      "blocks": 14,
+      "colors": 14,
+      "bounds": [
+        16,
+        16,
+        240,
+        240
+      ],
+      "opaquePercent": 70.21,
+      "sha256": "DD478A62290582CAAFC4C76DDC18A1C7F6BADEEBF0E995C178BD18B8D88EB703"
+    },
+    {
+      "file": "128_Pickup_PersonnelID.png",
+      "designId": "personnel",
+      "neutral": false,
+      "blocks": 13,
+      "colors": 13,
+      "bounds": [
+        72,
+        16,
+        176,
+        240
+      ],
+      "opaquePercent": 31.93,
+      "sha256": "623591737B37B1A7C3A54F9F7969BB98FD7ACA73C4C9878F0085992F93582BD5"
+    },
+    {
+      "file": "129_Pickup_PartialDecoder.png",
+      "designId": "decoder",
+      "neutral": false,
+      "blocks": 14,
+      "colors": 14,
+      "bounds": [
+        16,
+        16,
+        240,
+        232
+      ],
+      "opaquePercent": 63.09,
+      "sha256": "97EAAA3DADECD8ED4DB3A5CDECFFFF3A06342A0491441BE266521F92791C0FE1"
+    },
+    {
+      "file": "131_Carry_Generator_PowerCell.png",
+      "designId": "powercell",
+      "neutral": false,
+      "blocks": 14,
+      "colors": 14,
+      "bounds": [
+        40,
+        16,
+        216,
+        240
+      ],
+      "opaquePercent": 56.64,
+      "sha256": "F88986C05545443AB3CBC1E3DCF9AE2D3BACA7913E6DB94C5868C00DA2EC9FCF"
+    },
+    {
+      "file": "132_DisinfectionPack.png",
+      "designId": "disinfection",
+      "neutral": false,
+      "blocks": 13,
+      "colors": 13,
+      "bounds": [
+        16,
+        32,
+        240,
+        224
+      ],
+      "opaquePercent": 58.5,
+      "sha256": "AE2FE202DCBFAD77607564ECDBE57184FA5BCEB3F463D6BEF54E20AAF07EC91B"
+    },
+    {
+      "file": "133_Carry_HeavyFogRepeller.png",
+      "designId": "heavyfog",
+      "neutral": false,
+      "blocks": 13,
+      "colors": 13,
+      "bounds": [
+        16,
+        24,
+        240,
+        232
+      ],
+      "opaquePercent": 44.53,
+      "sha256": "EA3B7533DE5D033643857043C4E82064D06C380A2B3D6D26E721B1C8816E8FE4"
+    },
+    {
+      "file": "136_CONSUMABLE_Grenade.png",
+      "designId": "grenade",
+      "neutral": false,
+      "blocks": 13,
+      "colors": 13,
+      "bounds": [
+        48,
+        16,
+        208,
+        240
+      ],
+      "opaquePercent": 43.07,
+      "sha256": "6C5B16D6E91733A4D7310ABA9957A82209B335EA4F2BCA8FF89D1B0BC0AAD2B3"
+    },
+    {
+      "file": "139_CONSUMABLE_Tripmine_Explosive.png",
+      "designId": "tripminefrag",
+      "neutral": false,
+      "blocks": 13,
+      "colors": 13,
+      "bounds": [
+        40,
+        16,
+        216,
+        240
+      ],
+      "opaquePercent": 43.16,
+      "sha256": "54419C4419B8BD585DFDA11502480784EA9D93544A497662050476DBDA72AC38"
+    },
+    {
+      "file": "140_CONSUMABLE_Syringe_Health.png",
+      "designId": "syringehealth",
+      "neutral": false,
+      "blocks": 13,
+      "colors": 13,
+      "bounds": [
+        96,
+        16,
+        152,
+        240
+      ],
+      "opaquePercent": 10.55,
+      "sha256": "E6014BB603E1DB91255B25E1FCB75988687536FD4DEF44F8A1BD884A370E8B78"
+    },
+    {
+      "file": "142_CONSUMABLE_Syringe_MeleeBuff.png",
+      "designId": "syringemelee",
+      "neutral": false,
+      "blocks": 12,
+      "colors": 12,
+      "bounds": [
+        80,
+        16,
+        168,
+        240
+      ],
+      "opaquePercent": 13.48,
+      "sha256": "BF1FACBE8607D1118B7C3ACF17E362589D92F4081123FE9EB061CC7DDE6557CF"
+    },
+    {
+      "file": "144_CONSUMABLE_Tripmine_Glue.png",
+      "designId": "tripmineglue",
+      "neutral": false,
+      "blocks": 13,
+      "colors": 13,
+      "bounds": [
+        16,
+        16,
+        240,
+        232
+      ],
+      "opaquePercent": 53.91,
+      "sha256": "6F0A5AF8EEDE103281549C78A89DC4ACB350F5F91188C7BFC77D75513C00786F"
+    },
+    {
+      "file": "146_Pickup_bulkheadKey.png",
+      "designId": "bulkheadkey",
+      "neutral": false,
+      "blocks": 14,
+      "colors": 14,
+      "bounds": [
+        16,
+        80,
+        240,
+        176
+      ],
+      "opaquePercent": 19.63,
+      "sha256": "E9FF3A66E9B94EFC64818DB58D9CF31AC7463F25E041E00DE94FC7EA7415967C"
+    },
+    {
+      "file": "148_Carry_Cryo_Hardcase.png",
+      "designId": "cryocase",
+      "neutral": false,
+      "blocks": 14,
+      "colors": 14,
+      "bounds": [
+        16,
+        24,
+        240,
+        232
+      ],
+      "opaquePercent": 60.35,
+      "sha256": "873207849BBBE9F0A155CB47DE375FE0BB533E8BB2A74B65A52161D2125176C0"
+    },
+    {
+      "file": "149_Pickup_GLP-1.png",
+      "designId": "glp1",
+      "neutral": false,
+      "blocks": 14,
+      "colors": 14,
+      "bounds": [
+        88,
+        16,
+        168,
+        240
+      ],
+      "opaquePercent": 23.63,
+      "sha256": "FE138FDD90509E905287095814C5C0FF49E21DB049ADE3936482FD75D38BB052"
+    },
+    {
+      "file": "150_Pickup_OSIP.png",
+      "designId": "osip",
+      "neutral": false,
+      "blocks": 14,
+      "colors": 14,
+      "bounds": [
+        24,
+        16,
+        232,
+        240
+      ],
+      "opaquePercent": 66.02,
+      "sha256": "2882E1A8B2F4E610EE35FE2B3ED3C53509ABEE9B96EF097A57C2F3EA20D8FD49"
+    },
+    {
+      "file": "153_Pickup_Plant_sample.png",
+      "designId": "plant",
+      "neutral": false,
+      "blocks": 13,
+      "colors": 13,
+      "bounds": [
+        16,
+        16,
+        240,
+        232
+      ],
+      "opaquePercent": 20.41,
+      "sha256": "67B050B62C73700DB4BB83754D5D978614306A3AEDD6FF3CBA360F8ACB2A66FB"
+    },
+    {
+      "file": "154_Carry_CargoCrate_HighSecurity.png",
+      "designId": "highsec",
+      "neutral": false,
+      "blocks": 13,
+      "colors": 13,
+      "bounds": [
+        16,
+        32,
+        240,
+        216
+      ],
+      "opaquePercent": 60.16,
+      "sha256": "AD39C025AB5FA6C85ADB25F88D06C85918AA8F38C7CBD47797E7A3C550C0F289"
+    },
+    {
+      "file": "155_Carry_CargoCrate_HighSecurity_Open.png",
+      "designId": "highsecopen",
+      "neutral": false,
+      "blocks": 13,
+      "colors": 13,
+      "bounds": [
+        32,
+        16,
+        216,
+        240
+      ],
+      "opaquePercent": 43.55,
+      "sha256": "011E7A938C27BA206894B5476B5D59C0840DA8C3506924933A9B95C2C5FF8439"
+    },
+    {
+      "file": "157_CONSUMABLE_Portable_Barrier.png",
+      "designId": "barrier",
+      "neutral": false,
+      "blocks": 14,
+      "colors": 14,
+      "bounds": [
+        16,
+        16,
+        232,
+        240
+      ],
+      "opaquePercent": 63.57,
+      "sha256": "D96DF252569B386D304B51320298511250631EC7E9231A20903AE0DC11754C24"
+    },
+    {
+      "file": "159_CONSUMABLE_ShapedMine_Explosive.png",
+      "designId": "shapedmine",
+      "neutral": false,
+      "blocks": 13,
+      "colors": 13,
+      "bounds": [
+        32,
+        16,
+        216,
+        240
+      ],
+      "opaquePercent": 39.16,
+      "sha256": "7A272921724FD300838CE5D8AD8D3733798FCD4FA811F76A71974615A6E949FB"
+    },
+    {
+      "file": "164_Carry_MWP.png",
+      "designId": "mwp",
+      "neutral": false,
+      "blocks": 13,
+      "colors": 13,
+      "bounds": [
+        16,
+        72,
+        240,
+        184
+      ],
+      "opaquePercent": 24.61,
+      "sha256": "25DF92CE91B1C45020B3D7341F671A0E63BF9AE2EB4E370A45A81C839CAAD0DC"
+    },
+    {
+      "file": "165_Pickup_Data_Cube.png",
+      "designId": "datacube",
+      "neutral": false,
+      "blocks": 13,
+      "colors": 13,
+      "bounds": [
+        24,
+        16,
+        224,
+        240
+      ],
+      "opaquePercent": 52.44,
+      "sha256": "7E8BF7AC30C6A5C51B9F80103BA575230205529C4C05573A1140AAF56CBF6358"
+    },
+    {
+      "file": "166_Carry_PortalKey.png",
+      "designId": "portalkey",
+      "neutral": false,
+      "blocks": 12,
+      "colors": 12,
+      "bounds": [
+        80,
+        16,
+        168,
+        240
+      ],
+      "opaquePercent": 16.5,
+      "sha256": "31FF7F502B82215D3FFD20E1A73EFD238C7F0656E8365491D514D72D77394AFC"
+    },
+    {
+      "file": "168_Pickup_Data_Cube_Tampered.png",
+      "designId": "datacubetampered",
+      "neutral": false,
+      "blocks": 14,
+      "colors": 14,
+      "bounds": [
+        16,
+        16,
+        232,
+        240
+      ],
+      "opaquePercent": 54.98,
+      "sha256": "B2E5BDC05AF0790769012175F1D7E3D5AF862DFE6E15D0BDF02EFCE6CC9003B1"
+    },
+    {
+      "file": "169_Pickup_GLP-2.png",
+      "designId": "glp2",
+      "neutral": false,
+      "blocks": 14,
+      "colors": 14,
+      "bounds": [
+        80,
+        16,
+        168,
+        240
+      ],
+      "opaquePercent": 27.83,
+      "sha256": "6E8BD8A0A3F2F1D433405EA98E41D1C37B4AFE2BB59914F76BDB703B1B900611"
+    },
+    {
+      "file": "173_Carry_Sedatives_Case.png",
+      "designId": "sedatives",
+      "neutral": false,
+      "blocks": 13,
+      "colors": 13,
+      "bounds": [
+        16,
+        16,
+        232,
+        240
+      ],
+      "opaquePercent": 69.53,
+      "sha256": "FFE67382518328C62EE210906B3E5430E704F0C158F5DAEAAE9D6B4B3C7F5E1F"
+    },
+    {
+      "file": "178_Pickup_Data_Cube_Backup.png",
+      "designId": "datacubebackup",
+      "neutral": false,
+      "blocks": 13,
+      "colors": 13,
+      "bounds": [
+        24,
+        16,
+        232,
+        240
+      ],
+      "opaquePercent": 55.86,
+      "sha256": "09B26B24768DF87AD9565A3009C9B9A78376993D8511536F5C5BABF7CDC67708"
+    },
+    {
+      "file": "179_Pickup_Data_Cubes.png",
+      "designId": "datacubes",
+      "neutral": false,
+      "blocks": 13,
+      "colors": 13,
+      "bounds": [
+        24,
+        16,
+        224,
+        240
+      ],
+      "opaquePercent": 56.35,
+      "sha256": "0A527EE4020C404D4E7A6C6AAEDBB134D792F6650A4564A72894740990F7C632"
+    },
+    {
+      "file": "183_Pickup_Microdrive.png",
+      "designId": "microdrive",
+      "neutral": false,
+      "blocks": 13,
+      "colors": 13,
+      "bounds": [
+        16,
+        16,
+        232,
+        240
+      ],
+      "opaquePercent": 70.41,
+      "sha256": "25EF6013B9341389AE757FBE689555AF47F48CA7472CCD49DBD04248183E8F9F"
+    },
+    {
+      "file": "Shared_CargoCrate.png",
+      "designId": "cargocrate",
+      "neutral": true,
+      "blocks": 10,
+      "colors": 10,
+      "bounds": [
+        16,
+        16,
+        232,
+        240
+      ],
+      "opaquePercent": 66.41,
+      "sha256": "91AD088E8E425A8E875941544A3A206071EFCFB254B785E902E2ADEC6B120F54"
+    },
+    {
+      "file": "Shared_DataSphere.png",
+      "designId": "datasphere",
+      "neutral": true,
+      "blocks": 10,
+      "colors": 10,
+      "bounds": [
+        16,
+        16,
+        240,
+        240
+      ],
+      "opaquePercent": 61.62,
+      "sha256": "18EA5830D810F71E6465E184763A81E8E537A35BEEE73CDD206FD5D194AE37B9"
+    },
+    {
+      "file": "Shared_GlowStick.png",
+      "designId": "glowstick",
+      "neutral": true,
+      "blocks": 9,
+      "colors": 9,
+      "bounds": [
+        96,
+        16,
+        152,
+        240
+      ],
+      "opaquePercent": 14.94,
+      "sha256": "46CF8D988EE1A7143485458BEAFE0526C5207DB0C47B8E4268040E337C1A1FB5"
+    },
+    {
+      "file": "Shared_HardDrive.png",
+      "designId": "harddrive",
+      "neutral": true,
+      "blocks": 10,
+      "colors": 10,
+      "bounds": [
+        32,
+        16,
+        224,
+        240
+      ],
+      "opaquePercent": 63.48,
+      "sha256": "BE688D2271550493879ADF1171E6C5110D436EC8427964CA7E45275A5B0701FA"
+    },
+    {
+      "file": "Shared_HSU.png",
+      "designId": "hsu",
+      "neutral": true,
+      "blocks": 9,
+      "colors": 9,
+      "bounds": [
+        72,
+        16,
+        184,
+        240
+      ],
+      "opaquePercent": 32.42,
+      "sha256": "AD5968E3247C3C0C2635D178BB88AE5A147EAAE1E7995C45C0418D4B256F1504"
+    },
+    {
+      "file": "Shared_Keycard.png",
+      "designId": "keycard",
+      "neutral": true,
+      "blocks": 10,
+      "colors": 10,
+      "bounds": [
+        16,
+        40,
+        240,
+        208
+      ],
+      "opaquePercent": 55.66,
+      "sha256": "3CE86CA63145CD0B06795686B1ABA3C3117F34650DD2AB38DA1320B713087A0A"
+    },
+    {
+      "file": "Shared_MemoryStick.png",
+      "designId": "memstick",
+      "neutral": true,
+      "blocks": 9,
+      "colors": 9,
+      "bounds": [
+        80,
+        16,
+        168,
+        240
+      ],
+      "opaquePercent": 27.83,
+      "sha256": "502EBEAE01641C5D690E0E7D8588DD17D16FD55EA777A714ED8BBA0FCDBDECF5"
+    }
+  ]
+}

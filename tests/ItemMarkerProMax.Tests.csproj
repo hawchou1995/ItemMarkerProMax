@@ -1,0 +1,45 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net6.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>ItemMarkerProMax.Tests</RootNamespace>
+    <AssemblyName>ItemMarkerProMax.Tests</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- The shared Steam lobby capability / handshake / session and gate types moved to HawCore -->
+    <ProjectReference Include="..\..\HawCore\HawCore.csproj" />
+    <Compile Include="..\Framework\IconGroupSelection.cs" Link="Framework\IconGroupSelection.cs" />
+    <Compile Include="..\Framework\IconGroupConfigFile.cs" Link="Framework\IconGroupConfigFile.cs" />
+    <Compile Include="..\Framework\IconSourceIndex.cs" Link="Framework\IconSourceIndex.cs" />
+    <Compile Include="..\Framework\PngProbe.cs" Link="Framework\PngProbe.cs" />
+    <Compile Include="..\Framework\MarkerVisualPolicy.cs" Link="Framework\MarkerVisualPolicy.cs" />
+    <Compile Include="..\Framework\MarkerVisualPendingState.cs" Link="Framework\MarkerVisualPendingState.cs" />
+    <Compile Include="..\Framework\ConfigHotReloadGate.cs" Link="Framework\ConfigHotReloadGate.cs" />
+    <Compile Include="..\Framework\ConfigHotReloadCoordinator.cs" Link="Framework\ConfigHotReloadCoordinator.cs" />
+    <Compile Include="..\Framework\IconSpriteGeometry.cs" Link="Framework\IconSpriteGeometry.cs" />
+    <Compile Include="..\Framework\IconAlphaContentProbe.cs" Link="Framework\IconAlphaContentProbe.cs" />
+    <Compile Include="..\Framework\IconContentNormalization.cs" Link="Framework\IconContentNormalization.cs" />
+    <Compile Include="..\Framework\NearFieldIconScale.cs" Link="Framework\NearFieldIconScale.cs" />
+    <Compile Include="..\Framework\MarkerTitleGeometry.cs" Link="Framework\MarkerTitleGeometry.cs" />
+    <Compile Include="..\Framework\IconAnchorPolicy.cs" Link="Framework\IconAnchorPolicy.cs" />
+    <Compile Include="..\Framework\IconBottomAnchor.cs" Link="Framework\IconBottomAnchor.cs" />
+    <Compile Include="..\Framework\MarkerPlacementLogBudget.cs" Link="Framework\MarkerPlacementLogBudget.cs" />
+    <Compile Include="..\Framework\MarkerAimCache.cs" Link="Framework\MarkerAimCache.cs" />
+    <Compile Include="..\Framework\SessionMark\SessionMarkTargeting.cs" Link="Framework\SessionMark\SessionMarkTargeting.cs" />
+    <Compile Include="..\Framework\SessionMark\SessionMarkCommand.cs" Link="Framework\SessionMark\SessionMarkCommand.cs" />
+    <Compile Include="..\Framework\SessionMark\SessionMarkParity.cs" Link="Framework\SessionMark\SessionMarkParity.cs" />
+    <Compile Include="..\Framework\SessionMark\SessionMarkPlacement.cs" Link="Framework\SessionMark\SessionMarkPlacement.cs" />
+    <Compile Include="..\Framework\SessionMark\SessionMarkKindTally.cs" Link="Framework\SessionMark\SessionMarkKindTally.cs" />
+    <Compile Include="..\Framework\SessionMark\SessionMarkFilters.cs" Link="Framework\SessionMark\SessionMarkFilters.cs" />
+    <Compile Include="..\Framework\SessionMark\SessionMarkZones.cs" Link="Framework\SessionMark\SessionMarkZones.cs" />
+    <Compile Include="..\Framework\SessionMark\SessionMarkStore.cs" Link="Framework\SessionMark\SessionMarkStore.cs" />
+    <Compile Include="..\Framework\SessionMark\SessionMarkWire.cs" Link="Framework\SessionMark\SessionMarkWire.cs" />
+    <Compile Include="..\Framework\SessionMark\SessionMarkOutput.cs" Link="Framework\SessionMark\SessionMarkOutput.cs" />
+    <Compile Include="..\Framework\SessionMark\SessionMarkProtocol.cs" Link="Framework\SessionMark\SessionMarkProtocol.cs" />
+    <Compile Include="..\Framework\SessionMark\SessionMarkLifecycle.cs" Link="Framework\SessionMark\SessionMarkLifecycle.cs" />
+    <Compile Include="..\Framework\SessionMark\SessionMarkTransportBudget.cs" Link="Framework\SessionMark\SessionMarkTransportBudget.cs" />
+    <Compile Include="..\Framework\SessionMark\SessionMarkFrameGate.cs" Link="Framework\SessionMark\SessionMarkFrameGate.cs" />
+    <Compile Include="..\Framework\SessionMark\SessionMarkPublishLedger.cs" Link="Framework\SessionMark\SessionMarkPublishLedger.cs" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,49 @@
+﻿{
+  "Internal": {
+    "FeatureSettingTexts": {
+      "Hikaria.ItemMarker.Features.ItemMarker.Name": {
+        "FName": {
+          "English": "Item Marker",
+          "Chinese": "物品标记",
+          "French": null,
+          "Italian": null,
+          "German": null,
+          "Spanish": null,
+          "Russian": null,
+          "Portuguese_Brazil": null,
+          "Polish": null,
+          "Japanese": null,
+          "Korean": null
+        }
+      }
+    },
+    "EnumTexts": {}
+  },
+  "External": {
+    "FeatureSettingTexts": {},
+    "EnumTexts": {}
+  },
+  "GenericTexts": {
+    "1": {
+      "Comment": "未拾起",
+      "Data": {
+        "English": "NEVER PICKED UP",
+        "Chinese": "未拾起"
+      }
+    },
+    "2": {
+      "Comment": "未发现",
+      "Data": {
+        "English": "UNDISCOVERED",
+        "Chinese": "未发现"
+      }
+    },
+    "3": {
+      "Comment": "不同区域",
+      "Data": {
+        "English": "IN DIFFERENT ZONE",
+        "Chinese": "不同区域"
+      }
+    }
+  }
+}

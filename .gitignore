@@ -1,0 +1,11 @@
+bin/
+obj/
+artifacts/
+out/
+*.user
+*.suo
+.vs/
+__pycache__/
+*.pyc
+*.log
+Thunderstore/BepInEx/

@@ -1,0 +1,7 @@
+{
+  "name": "ItemMarkerProMax",
+  "version_number": "1.5.3",
+  "website_url": "https://github.com/hawchou1995/ItemMarkerProMax",
+  "description": "为 GTFO 中已发现的物品和关卡设施显示导航标记。默认使用内置的 Helldivers2V2（绝地潜兵 2 II）图标组，并支持通过配置切换组；配置的组不可用时标记保持游戏原生图标。会话标记共享与 Steam 握手复用 HawCore 1.1.0（硬依赖）。",
+  "dependencies": ["BepInEx-BepInExPack_GTFO-3.2.4", "HawChow-HawCore-1.1.8"]
+}

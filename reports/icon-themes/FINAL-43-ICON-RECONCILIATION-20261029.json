@@ -1,0 +1,1999 @@
+{
+  "schema": "minecraft-icons-v4c-final-43-reconciliation/1",
+  "generatedAt": "2026-10-29",
+  "scope": "Final selected state after R30 nine-icon retry plus R31/R32/R33/R34 targeted retries; official Assets/build/package/release not modified.",
+  "rule": {
+    "selected": "highest gate-passing attempt per design",
+    "accepted": "PASS and READABLE count accepted per user's established rule",
+    "machineVision": "Retain raw VLM replies/receipts; correct known incomplete reviewer aliases manually against visible 32px pixels and exact design intent",
+    "gate": "Original thresholds unchanged; every selected row must have gate ok=true and failedGates=[]"
+  },
+  "counts": {
+    "selectedDesigns": 43,
+    "PASS": 14,
+    "READABLE": 29,
+    "FAIL": 0,
+    "acceptedPassPlusReadable": 43,
+    "strictDoublePass": 14,
+    "R30toR34Trials": 14,
+    "R30toR34GatePass": 9,
+    "R30toR34GateFail": 5
+  },
+  "trialHistory": [
+    {
+      "designId": "ammopacktool",
+      "attempt": 8,
+      "gatePass": false,
+      "failedGates": [
+        "A3_luma_levels"
+      ],
+      "metrics": {
+        "bbox": [
+          16,
+          24,
+          240,
+          232
+        ],
+        "bboxSize": [
+          224,
+          208
+        ],
+        "bboxFill": 0.9451,
+        "canvasFill": 0.6719,
+        "holeRatio": 0.0549,
+        "palette": 14,
+        "lumaBins": [
+          1,
+          2,
+          4,
+          5,
+          6,
+          8,
+          11
+        ],
+        "lumaLevels": 7,
+        "lumaRange": [
+          17,
+          182
+        ],
+        "maxChroma": 97,
+        "margin": {
+          "left": 16,
+          "top": 24,
+          "right": 16,
+          "bottom": 24
+        },
+        "cellsOpaque": 688,
+        "darkBoundaryFrac": 0.9,
+        "gates": {
+          "A1_bboxFill_lt_0.97": {
+            "value": 0.9451,
+            "pass": true
+          },
+          "A2_margin_ge_2cells": {
+            "value": {
+              "left": 16,
+              "top": 24,
+              "right": 16,
+              "bottom": 24
+            },
+            "pass": true
+          },
+          "A3_luma_levels": {
+            "value": 7,
+            "min": 8,
+            "pass": false
+          },
+          "A4_alpha_binary": {
+            "value": [
+              0,
+              255
+            ],
+            "pass": true
+          },
+          "A5_outline": {
+            "darkBoundaryFrac": 0.9,
+            "boundaryMeanLuma": 71.3,
+            "interiorMeanLuma": 88.1,
+            "pass": true
+          }
+        },
+        "gatePass": false,
+        "failedGates": [
+          "A3_luma_levels"
+        ]
+      },
+      "rawSha256": "c12d178a42c77ca1ca8dd56ebf8e24a51143d735894b824ba118e60898339377",
+      "gridSha256": "bb1c817f7aaa1820c0d7af0c0269e3e88b088fdb83cb67378bf1dab09c69e588",
+      "postSha256": "f2a1ca965e37db5f3ba39094bcdcbc2c8dedae415fdca1bd3bb41cc466799f44",
+      "rawMetaGateShaMatch": true,
+      "gridPostGateShaMatch": true,
+      "reviewReceipt": null,
+      "machineVerdict": null,
+      "manualVerdict": "NOT_ELIGIBLE_GATE_FAIL",
+      "strictDoublePass": false,
+      "manualReason": "Pixel gate failed; visually inspected on the 32px sheet but not eligible for a passing candidate. The icon reads as a case with wrench, but has only seven luminance bins."
+    },
+    {
+      "designId": "barrier",
+      "attempt": 10,
+      "gatePass": true,
+      "failedGates": [],
+      "metrics": {
+        "bbox": [
+          16,
+          16,
+          232,
+          240
+        ],
+        "bboxSize": [
+          216,
+          224
+        ],
+        "bboxFill": 0.8611,
+        "canvasFill": 0.6357,
+        "holeRatio": 0.1389,
+        "palette": 14,
+        "lumaBins": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "lumaLevels": 8,
+        "lumaRange": [
+          0,
+          127
+        ],
+        "maxChroma": 59,
+        "margin": {
+          "left": 16,
+          "top": 16,
+          "right": 24,
+          "bottom": 16
+        },
+        "cellsOpaque": 651,
+        "darkBoundaryFrac": 0.951,
+        "gates": {
+          "A1_bboxFill_lt_0.97": {
+            "value": 0.8611,
+            "pass": true
+          },
+          "A2_margin_ge_2cells": {
+            "value": {
+              "left": 16,
+              "top": 16,
+              "right": 24,
+              "bottom": 16
+            },
+            "pass": true
+          },
+          "A3_luma_levels": {
+            "value": 8,
+            "min": 8,
+            "pass": true
+          },
+          "A4_alpha_binary": {
+            "value": [
+              0,
+              255
+            ],
+            "pass": true
+          },
+          "A5_outline": {
+            "darkBoundaryFrac": 0.951,
+            "boundaryMeanLuma": 57.3,
+            "interiorMeanLuma": 73.0,
+            "pass": true
+          }
+        },
+        "gatePass": true,
+        "failedGates": []
+      },
+      "rawSha256": "a3ebe6203643c39ac043f77624c0a6ad5a95ccc87959ba0a307094042011e7a3",
+      "gridSha256": "ab0e69eaf824b569522c54f18178a85813ff85b60ac0b7eae0e7e055b7c3f157",
+      "postSha256": "d96df252569b386d304b51320298511250631ec7e9231a20903ae0dc11754c24",
+      "rawMetaGateShaMatch": true,
+      "gridPostGateShaMatch": true,
+      "reviewReceipt": "<local-receipt-omitted>/receipt_followup_v4c_barrier_a10.json",
+      "machineVerdict": "FAIL",
+      "manualVerdict": "READABLE",
+      "strictDoublePass": false,
+      "manualReason": "32px shows the upright green barrier slab, three open vertical slots, fused side emitter, top handle notch, and attached feet; all targeted feature checks are present. Blind read returned only the generic 'pixel art icon', so keep READABLE rather than strict PASS.",
+      "correctedBlindKeywordHits": [],
+      "roundAObject": "pixel art icon",
+      "targetedFeaturesPresent": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "pixelObservations": {
+        "gridSize": [
+          32,
+          32
+        ],
+        "opaqueCells": 651,
+        "bboxFromGrid": [
+          2,
+          2,
+          29,
+          30
+        ],
+        "cellsFromGrid": [
+          27,
+          28
+        ],
+        "cellsFromGate": [
+          27,
+          28
+        ],
+        "orientationFromPixels": "portrait",
+        "intentOrientation": "portrait",
+        "intentBlocks": [
+          16,
+          22
+        ],
+        "rawBboxStep4": [
+          0,
+          0,
+          1020,
+          820
+        ],
+        "rawBboxSizeStep4": [
+          1024,
+          824
+        ],
+        "gridTopColours": [
+          "#487050",
+          "#486848",
+          "#406040",
+          "#203828",
+          "#305038"
+        ],
+        "rawChromaKeyedShare": 0.633,
+        "rawDims": "1024x1024"
+      },
+      "reviewImageSha256": {
+        "keyed448": "772e7213c1c61682d743728a43e0c83f9ed1416e83ff78502c00e2818489751d",
+        "post32x8": "d4a0e2f83d1b8a2de7d776d25593bb4d76f2b26391c617198feaa71c46b214d0",
+        "traceMagenta448": "16daee0d37e78aa4699c95befad10845355ad0f66c73b6fd6a741b03dff3b1e9"
+      }
+    },
+    {
+      "designId": "cargocrate",
+      "attempt": 8,
+      "gatePass": true,
+      "failedGates": [],
+      "metrics": {
+        "bbox": [
+          16,
+          16,
+          232,
+          240
+        ],
+        "bboxSize": [
+          216,
+          224
+        ],
+        "bboxFill": 0.8995,
+        "canvasFill": 0.6641,
+        "holeRatio": 0.1005,
+        "palette": 10,
+        "lumaBins": [
+          3,
+          5,
+          7,
+          8,
+          10,
+          11,
+          12,
+          13,
+          15
+        ],
+        "lumaLevels": 9,
+        "lumaRange": [
+          58,
+          255
+        ],
+        "maxChroma": 0,
+        "margin": {
+          "left": 16,
+          "top": 16,
+          "right": 24,
+          "bottom": 16
+        },
+        "cellsOpaque": 680,
+        "darkBoundaryFrac": 0.533,
+        "gates": {
+          "A1_bboxFill_lt_0.97": {
+            "value": 0.8995,
+            "pass": true
+          },
+          "A2_margin_ge_2cells": {
+            "value": {
+              "left": 16,
+              "top": 16,
+              "right": 24,
+              "bottom": 16
+            },
+            "pass": true
+          },
+          "A3_luma_levels": {
+            "value": 9,
+            "min": 6,
+            "pass": true
+          },
+          "A4_alpha_binary": {
+            "value": [
+              0,
+              255
+            ],
+            "pass": true
+          },
+          "A5_outline": {
+            "darkBoundaryFrac": 0.533,
+            "boundaryMeanLuma": 107.0,
+            "interiorMeanLuma": 140.6,
+            "pass": true
+          }
+        },
+        "gatePass": true,
+        "failedGates": []
+      },
+      "rawSha256": "64ecbd8365bc884d93e1bacd979221ff68070407d63a256e09fe6c849ac08af1",
+      "gridSha256": "69c7380a0ac9478c721172c4f257e77bec8c5057bfd06705ce56f895e182131d",
+      "postSha256": "91ad088e8e425a8e875941544a3a206071efcfb254b785e902e2adec6b120f54",
+      "rawMetaGateShaMatch": true,
+      "gridPostGateShaMatch": true,
+      "reviewReceipt": "<local-receipt-omitted>/receipt_followup_v4c_cargocrate_a8.json",
+      "machineVerdict": "FAIL",
+      "manualVerdict": "READABLE",
+      "strictDoublePass": false,
+      "manualReason": "Targeted checks locate the crate body, lid seam, plank seams, hoop bands, and latch; the 32px silhouette is nearly square (27x28) and blind read says 'barrel', leaving crate identity/orientation ambiguous. Keep READABLE.",
+      "correctedBlindKeywordHits": [],
+      "roundAObject": "barrel",
+      "targetedFeaturesPresent": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "pixelObservations": {
+        "gridSize": [
+          32,
+          32
+        ],
+        "opaqueCells": 680,
+        "bboxFromGrid": [
+          2,
+          2,
+          29,
+          30
+        ],
+        "cellsFromGrid": [
+          27,
+          28
+        ],
+        "cellsFromGate": [
+          27,
+          28
+        ],
+        "orientationFromPixels": "portrait",
+        "intentOrientation": "landscape",
+        "intentBlocks": [
+          22,
+          20
+        ],
+        "rawBboxStep4": [
+          164,
+          152,
+          860,
+          868
+        ],
+        "rawBboxSizeStep4": [
+          700,
+          720
+        ],
+        "gridTopColours": [
+          "#A0A0A0",
+          "#888888",
+          "#707070",
+          "#383838",
+          "#585858"
+        ],
+        "rawChromaKeyedShare": 0.565,
+        "rawDims": "1024x1024"
+      },
+      "reviewImageSha256": {
+        "keyed448": "2e7cf1781d7ccbc29106dd550e8e34b75e67849f6318146783244eb672cec1fb",
+        "post32x8": "7fa1c90433d2e1fc386fc5f77777ce380d94643d3f89ddc1c8c6ba9c79ab5341",
+        "traceMagenta448": "049b4f3b165b9a1e787281c084b0aa130442d6f6a3c54c49871b4cc10429643c"
+      }
+    },
+    {
+      "designId": "glowstick",
+      "attempt": 4,
+      "gatePass": true,
+      "failedGates": [],
+      "metrics": {
+        "bbox": [
+          96,
+          16,
+          152,
+          240
+        ],
+        "bboxSize": [
+          56,
+          224
+        ],
+        "bboxFill": 0.7806,
+        "canvasFill": 0.1494,
+        "holeRatio": 0.2194,
+        "palette": 9,
+        "lumaBins": [
+          3,
+          5,
+          7,
+          8,
+          10,
+          11,
+          12,
+          13,
+          15
+        ],
+        "lumaLevels": 9,
+        "lumaRange": [
+          58,
+          240
+        ],
+        "maxChroma": 0,
+        "margin": {
+          "left": 96,
+          "top": 16,
+          "right": 104,
+          "bottom": 16
+        },
+        "cellsOpaque": 153,
+        "darkBoundaryFrac": 0.413,
+        "gates": {
+          "A1_bboxFill_lt_0.97": {
+            "value": 0.7806,
+            "pass": true
+          },
+          "A2_margin_ge_2cells": {
+            "value": {
+              "left": 96,
+              "top": 16,
+              "right": 104,
+              "bottom": 16
+            },
+            "pass": true
+          },
+          "A3_luma_levels": {
+            "value": 9,
+            "min": 6,
+            "pass": true
+          },
+          "A4_alpha_binary": {
+            "value": [
+              0,
+              255
+            ],
+            "pass": true
+          },
+          "A5_outline": {
+            "darkBoundaryFrac": 0.413,
+            "boundaryMeanLuma": 126.1,
+            "interiorMeanLuma": 168.1,
+            "pass": true
+          }
+        },
+        "gatePass": true,
+        "failedGates": []
+      },
+      "rawSha256": "5c4928b55db5314f159ddd7564447475e905472c10ba30c2429c2c2a3c7b90ed",
+      "gridSha256": "3030c4f6ad8bb54bd183317bdaac9e5324787b7e96c3484bdb600c15fafeddc9",
+      "postSha256": "46cf8d988ee1a7143485458beafe0526c5207db0c47b8e4268040e337c1a1fb5",
+      "rawMetaGateShaMatch": true,
+      "gridPostGateShaMatch": true,
+      "reviewReceipt": "<local-receipt-omitted>/receipt_followup_v4c_glowstick_a4.json",
+      "machineVerdict": "FAIL",
+      "manualVerdict": "READABLE",
+      "strictDoublePass": false,
+      "manualReason": "The native-size sprite shows a slim upright tube, end caps, side stripe, cap seams, and the upper-cap hole; all targeted feature checks are present. Blind read says 'screwdriver', so category remains ambiguous and is READABLE.",
+      "correctedBlindKeywordHits": [],
+      "roundAObject": "screwdriver",
+      "targetedFeaturesPresent": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "pixelObservations": {
+        "gridSize": [
+          32,
+          32
+        ],
+        "opaqueCells": 153,
+        "bboxFromGrid": [
+          12,
+          2,
+          19,
+          30
+        ],
+        "cellsFromGrid": [
+          7,
+          28
+        ],
+        "cellsFromGate": [
+          7,
+          28
+        ],
+        "orientationFromPixels": "portrait",
+        "intentOrientation": "portrait",
+        "intentBlocks": [
+          6,
+          24
+        ],
+        "rawBboxStep4": [
+          412,
+          96,
+          604,
+          900
+        ],
+        "rawBboxSizeStep4": [
+          196,
+          808
+        ],
+        "gridTopColours": [
+          "#B8B8B8",
+          "#383838",
+          "#D8D8D8",
+          "#707070",
+          "#888888"
+        ],
+        "rawChromaKeyedShare": 0.89,
+        "rawDims": "1024x1024"
+      },
+      "reviewImageSha256": {
+        "keyed448": "df7aff0d2bc4d3d8c9286dec07e15ea0fef0ef506dd2b280511d2868bcf2ec06",
+        "post32x8": "19cae193157142709ace34eddb2b30a40bb355b756a61ef2810d214f07f67063",
+        "traceMagenta448": "44933d488af218a902948f3bb3811be660a06fc873ae0501552f8540b68d4908"
+      }
+    },
+    {
+      "designId": "highsecopen",
+      "attempt": 6,
+      "gatePass": true,
+      "failedGates": [],
+      "metrics": {
+        "bbox": [
+          32,
+          16,
+          216,
+          240
+        ],
+        "bboxSize": [
+          184,
+          224
+        ],
+        "bboxFill": 0.6925,
+        "canvasFill": 0.4355,
+        "holeRatio": 0.3075,
+        "palette": 13,
+        "lumaBins": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          8,
+          11
+        ],
+        "lumaLevels": 8,
+        "lumaRange": [
+          25,
+          188
+        ],
+        "maxChroma": 16,
+        "margin": {
+          "left": 32,
+          "top": 16,
+          "right": 40,
+          "bottom": 16
+        },
+        "cellsOpaque": 446,
+        "darkBoundaryFrac": 0.812,
+        "gates": {
+          "A1_bboxFill_lt_0.97": {
+            "value": 0.6925,
+            "pass": true
+          },
+          "A2_margin_ge_2cells": {
+            "value": {
+              "left": 32,
+              "top": 16,
+              "right": 40,
+              "bottom": 16
+            },
+            "pass": true
+          },
+          "A3_luma_levels": {
+            "value": 8,
+            "min": 8,
+            "pass": true
+          },
+          "A4_alpha_binary": {
+            "value": [
+              0,
+              255
+            ],
+            "pass": true
+          },
+          "A5_outline": {
+            "darkBoundaryFrac": 0.812,
+            "boundaryMeanLuma": 71.2,
+            "interiorMeanLuma": 73.6,
+            "pass": true
+          }
+        },
+        "gatePass": true,
+        "failedGates": []
+      },
+      "rawSha256": "626610c1463fc8dff9d9ba5e49df45072cfa7ea441f562899851066ae9c81d9c",
+      "gridSha256": "9033cd031ca45656ee20393a680fe86cf291b01f37a07588d99f7b9e71af95c6",
+      "postSha256": "011e7a938c27ba206894b5476b5d59c0840da8c3506924933a9b95c2c5ff8439",
+      "rawMetaGateShaMatch": true,
+      "gridPostGateShaMatch": true,
+      "reviewReceipt": "<local-receipt-omitted>/receipt_followup_v4c_highsecopen_a6.json",
+      "machineVerdict": "FAIL",
+      "manualVerdict": "READABLE",
+      "strictDoublePass": false,
+      "manualReason": "Blind read 'chest' is an authoritative expected keyword; open lid/body and pale payload are present. The measured full silhouette is portrait (23x28) against the current landscape intent, so retain READABLE.",
+      "correctedBlindKeywordHits": [
+        "chest"
+      ],
+      "roundAObject": "chest",
+      "targetedFeaturesPresent": [
+        true,
+        true
+      ],
+      "pixelObservations": {
+        "gridSize": [
+          32,
+          32
+        ],
+        "opaqueCells": 446,
+        "bboxFromGrid": [
+          4,
+          2,
+          27,
+          30
+        ],
+        "cellsFromGrid": [
+          23,
+          28
+        ],
+        "cellsFromGate": [
+          23,
+          28
+        ],
+        "orientationFromPixels": "portrait",
+        "intentOrientation": "landscape",
+        "intentBlocks": [
+          20,
+          14
+        ],
+        "rawBboxStep4": [
+          144,
+          84,
+          840,
+          948
+        ],
+        "rawBboxSizeStep4": [
+          700,
+          868
+        ],
+        "gridTopColours": [
+          "#202828",
+          "#788878",
+          "#384840",
+          "#485850",
+          "#303830"
+        ],
+        "rawChromaKeyedShare": 0.592,
+        "rawDims": "1024x1024"
+      },
+      "reviewImageSha256": {
+        "keyed448": "6508377fab41317dc9247b74466b91f750d9ac445bd3656d4aeee39346634911",
+        "post32x8": "bfa626156689635365f707035d9bc799235eccb815bb75fa6dfa081ea0e7503a",
+        "traceMagenta448": "f7bec9dca957fd961d000459f79e2d6d1873de968f8e4b6ad624ca4099abb7a1"
+      }
+    },
+    {
+      "designId": "hsu",
+      "attempt": 3,
+      "gatePass": true,
+      "failedGates": [],
+      "metrics": {
+        "bbox": [
+          72,
+          16,
+          184,
+          240
+        ],
+        "bboxSize": [
+          112,
+          224
+        ],
+        "bboxFill": 0.8469,
+        "canvasFill": 0.3242,
+        "holeRatio": 0.1531,
+        "palette": 9,
+        "lumaBins": [
+          3,
+          5,
+          7,
+          8,
+          10,
+          11,
+          12,
+          13,
+          15
+        ],
+        "lumaLevels": 9,
+        "lumaRange": [
+          58,
+          240
+        ],
+        "maxChroma": 0,
+        "margin": {
+          "left": 72,
+          "top": 16,
+          "right": 72,
+          "bottom": 16
+        },
+        "cellsOpaque": 332,
+        "darkBoundaryFrac": 0.5,
+        "gates": {
+          "A1_bboxFill_lt_0.97": {
+            "value": 0.8469,
+            "pass": true
+          },
+          "A2_margin_ge_2cells": {
+            "value": {
+              "left": 72,
+              "top": 16,
+              "right": 72,
+              "bottom": 16
+            },
+            "pass": true
+          },
+          "A3_luma_levels": {
+            "value": 9,
+            "min": 6,
+            "pass": true
+          },
+          "A4_alpha_binary": {
+            "value": [
+              0,
+              255
+            ],
+            "pass": true
+          },
+          "A5_outline": {
+            "darkBoundaryFrac": 0.5,
+            "boundaryMeanLuma": 117.0,
+            "interiorMeanLuma": 150.6,
+            "pass": true
+          }
+        },
+        "gatePass": true,
+        "failedGates": []
+      },
+      "rawSha256": "7fe784c08b67a4e96fc6ae7c28210571cb61c49852fce2a6b530f29aefe16fd0",
+      "gridSha256": "0887eabf97e9217b5a0a27ca283c30cc529b74df28a490c5ba8a471b56aefaf7",
+      "postSha256": "ad5968e3247c3c0c2635d178bb88ae5a147eaae1e7995c45c0418d4b256f1504",
+      "rawMetaGateShaMatch": true,
+      "gridPostGateShaMatch": true,
+      "reviewReceipt": "<local-receipt-omitted>/receipt_followup_v4c_hsu_a3.json",
+      "machineVerdict": "FAIL",
+      "manualVerdict": "READABLE",
+      "strictDoublePass": false,
+      "manualReason": "32px shows an upright culture jar with narrowed neck, left highlights, and the front specimen window; targeted checks are present. Blind read 'bottle' is a close vessel-family label, not an exact listed keyword; keep READABLE.",
+      "correctedBlindKeywordHits": [],
+      "roundAObject": "bottle",
+      "targetedFeaturesPresent": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "pixelObservations": {
+        "gridSize": [
+          32,
+          32
+        ],
+        "opaqueCells": 332,
+        "bboxFromGrid": [
+          9,
+          2,
+          23,
+          30
+        ],
+        "cellsFromGrid": [
+          14,
+          28
+        ],
+        "cellsFromGate": [
+          14,
+          28
+        ],
+        "orientationFromPixels": "portrait",
+        "intentOrientation": "portrait",
+        "intentBlocks": [
+          16,
+          20
+        ],
+        "rawBboxStep4": [
+          320,
+          116,
+          704,
+          880
+        ],
+        "rawBboxSizeStep4": [
+          388,
+          768
+        ],
+        "gridTopColours": [
+          "#707070",
+          "#A0A0A0",
+          "#383838",
+          "#B8B8B8",
+          "#F0F0F0"
+        ],
+        "rawChromaKeyedShare": 0.761,
+        "rawDims": "1024x1024"
+      },
+      "reviewImageSha256": {
+        "keyed448": "a40ad0e7b7e163789e0d91bcca57633c21cebcb25a4969b63712301071b0d485",
+        "post32x8": "1163304745b9a448e47e3dfdcfa2b9efcc0269d0fa337aa39915be83df69a7e1",
+        "traceMagenta448": "e922e415541b141f72b7bb4ca91657295f4eccf80d6cda34ad22c5c085897c18"
+      }
+    },
+    {
+      "designId": "memstick",
+      "attempt": 5,
+      "gatePass": false,
+      "failedGates": [
+        "A1_bboxFill_lt_0.97"
+      ],
+      "metrics": {
+        "bbox": [
+          88,
+          16,
+          160,
+          240
+        ],
+        "bboxSize": [
+          72,
+          224
+        ],
+        "bboxFill": 0.9722,
+        "canvasFill": 0.2393,
+        "holeRatio": 0.0278,
+        "palette": 10,
+        "lumaBins": [
+          3,
+          5,
+          7,
+          8,
+          10,
+          11,
+          12,
+          13,
+          15
+        ],
+        "lumaLevels": 9,
+        "lumaRange": [
+          58,
+          255
+        ],
+        "maxChroma": 0,
+        "margin": {
+          "left": 88,
+          "top": 16,
+          "right": 96,
+          "bottom": 16
+        },
+        "cellsOpaque": 245,
+        "darkBoundaryFrac": 0.394,
+        "gates": {
+          "A1_bboxFill_lt_0.97": {
+            "value": 0.9722,
+            "pass": false
+          },
+          "A2_margin_ge_2cells": {
+            "value": {
+              "left": 88,
+              "top": 16,
+              "right": 96,
+              "bottom": 16
+            },
+            "pass": true
+          },
+          "A3_luma_levels": {
+            "value": 9,
+            "min": 6,
+            "pass": true
+          },
+          "A4_alpha_binary": {
+            "value": [
+              0,
+              255
+            ],
+            "pass": true
+          },
+          "A5_outline": {
+            "darkBoundaryFrac": 0.394,
+            "boundaryMeanLuma": 115.4,
+            "interiorMeanLuma": 145.6,
+            "pass": true
+          }
+        },
+        "gatePass": false,
+        "failedGates": [
+          "A1_bboxFill_lt_0.97"
+        ]
+      },
+      "rawSha256": "e76b3660a2cd82adf84f60c1a935a59436a3107fa7ba877baeca22f5dbc0a71e",
+      "gridSha256": "1ad9682a9f08c8ff17df2e6d110e77a684727999291e77ace6e7c8d5c36bb8fe",
+      "postSha256": "35d411d2a8e651f43766a0f0fc9f2372b4311bb9050699d16dce072173253902",
+      "rawMetaGateShaMatch": true,
+      "gridPostGateShaMatch": true,
+      "reviewReceipt": null,
+      "machineVerdict": null,
+      "manualVerdict": "NOT_ELIGIBLE_GATE_FAIL",
+      "strictDoublePass": false,
+      "manualReason": "Pixel gate failed; visually inspected on the 32px sheet but not eligible for a passing candidate. The icon reads as a memory stick, but its silhouette nearly fills the bbox and lacks a reliably open cut-through."
+    },
+    {
+      "designId": "portalkey",
+      "attempt": 4,
+      "gatePass": true,
+      "failedGates": [],
+      "metrics": {
+        "bbox": [
+          80,
+          16,
+          168,
+          240
+        ],
+        "bboxSize": [
+          88,
+          224
+        ],
+        "bboxFill": 0.5487,
+        "canvasFill": 0.165,
+        "holeRatio": 0.4513,
+        "palette": 12,
+        "lumaBins": [
+          0,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11
+        ],
+        "lumaLevels": 9,
+        "lumaRange": [
+          0,
+          178
+        ],
+        "maxChroma": 211,
+        "margin": {
+          "left": 80,
+          "top": 16,
+          "right": 88,
+          "bottom": 16
+        },
+        "cellsOpaque": 169,
+        "darkBoundaryFrac": 0.769,
+        "gates": {
+          "A1_bboxFill_lt_0.97": {
+            "value": 0.5487,
+            "pass": true
+          },
+          "A2_margin_ge_2cells": {
+            "value": {
+              "left": 80,
+              "top": 16,
+              "right": 88,
+              "bottom": 16
+            },
+            "pass": true
+          },
+          "A3_luma_levels": {
+            "value": 9,
+            "min": 8,
+            "pass": true
+          },
+          "A4_alpha_binary": {
+            "value": [
+              0,
+              255
+            ],
+            "pass": true
+          },
+          "A5_outline": {
+            "darkBoundaryFrac": 0.769,
+            "boundaryMeanLuma": 89.6,
+            "interiorMeanLuma": 130.4,
+            "pass": true
+          }
+        },
+        "gatePass": true,
+        "failedGates": []
+      },
+      "rawSha256": "e03d3d18a766e5a929dc5c88fc7bd7a6cd5841079abe5537207913776ee3b742",
+      "gridSha256": "971850aba5a2f29f3ef53cf64ca8abcd4ebd451e48a333c2738db305a1b81a0f",
+      "postSha256": "31ff7f502b82215d3ffd20e1a73efd238c7f0656e8365491d514d72d77394afc",
+      "rawMetaGateShaMatch": true,
+      "gridPostGateShaMatch": true,
+      "reviewReceipt": "<local-receipt-omitted>/receipt_followup_v4c_portalkey_a4.json",
+      "machineVerdict": "FAIL",
+      "manualVerdict": "PASS",
+      "strictDoublePass": true,
+      "manualReason": "Blind read 'key' exactly matches an authoritative expected keyword. The violet aperture, head/shaft, and bottom notch are all present in the targeted check and visible at 32px; coherence/readability pass, intent orientation is either, and echo ratio is zero.",
+      "correctedBlindKeywordHits": [
+        "key"
+      ],
+      "roundAObject": "key",
+      "targetedFeaturesPresent": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "pixelObservations": {
+        "gridSize": [
+          32,
+          32
+        ],
+        "opaqueCells": 169,
+        "bboxFromGrid": [
+          10,
+          2,
+          21,
+          30
+        ],
+        "cellsFromGrid": [
+          11,
+          28
+        ],
+        "cellsFromGate": [
+          11,
+          28
+        ],
+        "orientationFromPixels": "portrait",
+        "intentOrientation": "either",
+        "intentBlocks": [
+          0,
+          0
+        ],
+        "rawBboxStep4": [
+          380,
+          148,
+          644,
+          836
+        ],
+        "rawBboxSizeStep4": [
+          268,
+          692
+        ],
+        "gridTopColours": [
+          "#484020",
+          "#987818",
+          "#5828F8",
+          "#A8A8A8",
+          "#786028"
+        ],
+        "rawChromaKeyedShare": 0.898,
+        "rawDims": "1024x1024"
+      },
+      "reviewImageSha256": {
+        "keyed448": "fda6644bcd153eded2efa7ea2b4a00d2b90d3e02343f0f6f7509d06e47472603",
+        "post32x8": "5637da5d38207a0bb59ae45cae71c1b863b40227a9e33b2f0a3d170153d24f85",
+        "traceMagenta448": "cfa2c6ca2017da122fc9d4c557dc35f62485f732a8f8755d2d5a2383493790a4"
+      }
+    },
+    {
+      "designId": "shapedmine",
+      "attempt": 5,
+      "gatePass": true,
+      "failedGates": [],
+      "metrics": {
+        "bbox": [
+          32,
+          16,
+          216,
+          240
+        ],
+        "bboxSize": [
+          184,
+          224
+        ],
+        "bboxFill": 0.6227,
+        "canvasFill": 0.3916,
+        "holeRatio": 0.3773,
+        "palette": 13,
+        "lumaBins": [
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          10
+        ],
+        "lumaLevels": 8,
+        "lumaRange": [
+          44,
+          165
+        ],
+        "maxChroma": 85,
+        "margin": {
+          "left": 32,
+          "top": 16,
+          "right": 40,
+          "bottom": 16
+        },
+        "cellsOpaque": 401,
+        "darkBoundaryFrac": 0.829,
+        "gates": {
+          "A1_bboxFill_lt_0.97": {
+            "value": 0.6227,
+            "pass": true
+          },
+          "A2_margin_ge_2cells": {
+            "value": {
+              "left": 32,
+              "top": 16,
+              "right": 40,
+              "bottom": 16
+            },
+            "pass": true
+          },
+          "A3_luma_levels": {
+            "value": 8,
+            "min": 8,
+            "pass": true
+          },
+          "A4_alpha_binary": {
+            "value": [
+              0,
+              255
+            ],
+            "pass": true
+          },
+          "A5_outline": {
+            "darkBoundaryFrac": 0.829,
+            "boundaryMeanLuma": 80.4,
+            "interiorMeanLuma": 92.4,
+            "pass": true
+          }
+        },
+        "gatePass": true,
+        "failedGates": []
+      },
+      "rawSha256": "4ef3be758a04b259f22f6ef1e8085e6f79672f80da0f38526ffa53129defac21",
+      "gridSha256": "26e79688308faaff1c41f3cedf0a2d27704f14e1ee11fbcbdb44a41b7264c90a",
+      "postSha256": "7a272921724fd300838ce5d8ad8d3733798fcd4fa811f76a71974615a6e949fb",
+      "rawMetaGateShaMatch": true,
+      "gridPostGateShaMatch": true,
+      "reviewReceipt": "<local-receipt-omitted>/receipt_followup_v4c_shapedmine_a5.json",
+      "machineVerdict": "FAIL",
+      "manualVerdict": "READABLE",
+      "strictDoublePass": false,
+      "manualReason": "32px shows an inverted cone charge, retaining ring, top red fuse, and attached legs; targeted checks are present. Blind read says 'pixel art character', so the object category is not independently crisp enough for strict PASS; keep READABLE.",
+      "correctedBlindKeywordHits": [],
+      "roundAObject": "pixel art character",
+      "targetedFeaturesPresent": [
+        true,
+        true,
+        true
+      ],
+      "pixelObservations": {
+        "gridSize": [
+          32,
+          32
+        ],
+        "opaqueCells": 401,
+        "bboxFromGrid": [
+          4,
+          2,
+          27,
+          30
+        ],
+        "cellsFromGrid": [
+          23,
+          28
+        ],
+        "cellsFromGate": [
+          23,
+          28
+        ],
+        "orientationFromPixels": "portrait",
+        "intentOrientation": "either",
+        "intentBlocks": [
+          16,
+          0
+        ],
+        "rawBboxStep4": [
+          268,
+          228,
+          756,
+          820
+        ],
+        "rawBboxSizeStep4": [
+          492,
+          596
+        ],
+        "gridTopColours": [
+          "#383838",
+          "#585858",
+          "#706868",
+          "#282828",
+          "#484848"
+        ],
+        "rawChromaKeyedShare": 0.822,
+        "rawDims": "1024x1024"
+      },
+      "reviewImageSha256": {
+        "keyed448": "dead8719d6ddfe4cbd1859e8d4d1e150e5380782ffb119285839fa9d5b62d37c",
+        "post32x8": "9940514895123bac0b3fcd6625f4f93d02415e62323d8b940075fae5e3ca1094",
+        "traceMagenta448": "5644b79bc143b69407444b92a2781eb29ea77c1364d066861fbc917647a79cff"
+      }
+    },
+    {
+      "designId": "ammopacktool",
+      "attempt": 9,
+      "gatePass": true,
+      "failedGates": [],
+      "rawSha256": "557ebfc93424751f34fee9be6a8fe45dc0e1cb4ac81e6d0b6d7adfa5ac449080",
+      "gridSha256": "d44cab45b1cc56fa7c997c409087d8f45658e293440bfa109d00629ecba178a3",
+      "postSha256": "dd478a62290582caafc4c76ddc18a1c7f6badeebf0e995c178bd18b8d88eb703",
+      "machineVerdict": "FAIL",
+      "machineFlags": [
+        "blind_read_no_match",
+        "round_contradiction",
+        "orientation_vs_intent"
+      ],
+      "manualVerdict": "READABLE",
+      "strictDoublePass": false,
+      "blindObject": "wrench",
+      "targetedFeaturesPresent": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "pixelObservations": {
+        "gridSize": [
+          32,
+          32
+        ],
+        "opaqueCells": 719,
+        "bboxFromGrid": [
+          2,
+          2,
+          30,
+          30
+        ],
+        "cellsFromGrid": [
+          28,
+          28
+        ],
+        "cellsFromGate": [
+          28,
+          28
+        ],
+        "orientationFromPixels": "square",
+        "intentOrientation": "landscape",
+        "intentBlocks": [
+          18,
+          14
+        ],
+        "rawBboxStep4": [
+          176,
+          176,
+          848,
+          836
+        ],
+        "rawBboxSizeStep4": [
+          676,
+          664
+        ],
+        "gridTopColours": [
+          "#3860B0",
+          "#204088",
+          "#183070",
+          "#6888B8",
+          "#5078B0"
+        ],
+        "rawChromaKeyedShare": 0.604,
+        "rawDims": "1024x1024"
+      },
+      "receipt": "<local-receipt-omitted>/receipt_followup_v4c_ammopacktool_a9.json",
+      "reason": "All four target features and class/readability checks are present, but the blind noun is wrench and the actual 28x28 sprite is square against the landscape case intent; category is readable but not unambiguous."
+    },
+    {
+      "designId": "memstick",
+      "attempt": 9,
+      "gatePass": true,
+      "failedGates": [],
+      "rawSha256": "57d294166c79703716e5c5440399c683cf9c6b17b09e09e7a40d4aa19df07db4",
+      "gridSha256": "2b2771a9eb26e24edf3f280498f04ccefc694d6e97b8cdb3fd75202184bcd680",
+      "postSha256": "502ebeae01641c5d690e0e7d8588dd17d16fd55ea777a714ed8bba0fcdbdecf5",
+      "machineVerdict": "FAIL",
+      "machineFlags": [
+        "blind_read_no_match",
+        "round_contradiction"
+      ],
+      "manualVerdict": "PASS",
+      "strictDoublePass": true,
+      "blindObject": "USB drive",
+      "targetedFeaturesPresent": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "pixelObservations": {
+        "gridSize": [
+          32,
+          32
+        ],
+        "opaqueCells": 285,
+        "bboxFromGrid": [
+          10,
+          2,
+          21,
+          30
+        ],
+        "cellsFromGrid": [
+          11,
+          28
+        ],
+        "cellsFromGate": [
+          11,
+          28
+        ],
+        "orientationFromPixels": "portrait",
+        "intentOrientation": "portrait",
+        "intentBlocks": [
+          10,
+          22
+        ],
+        "rawBboxStep4": [
+          376,
+          144,
+          652,
+          872
+        ],
+        "rawBboxSizeStep4": [
+          280,
+          732
+        ],
+        "gridTopColours": [
+          "#C8C8C8",
+          "#707070",
+          "#888888",
+          "#B8B8B8",
+          "#A0A0A0"
+        ],
+        "rawChromaKeyedShare": 0.829,
+        "rawDims": "1024x1024"
+      },
+      "A5": {
+        "darkBoundaryFrac": 0.377,
+        "boundaryMeanLuma": 106.3,
+        "interiorMeanLuma": 174.9,
+        "pass": true
+      },
+      "receipt": "<local-receipt-omitted>/receipt_followup_v4c_memstick_a9.json",
+      "reason": "The blind read 'USB drive' is the direct English synonym for the expected USB memory stick/U-disk class. Targeted checks confirm body, metal connector, through-hole, and top band; the 11x28 portrait sprite matches intent. A1 bboxFill=0.9253, holeRatio=0.0747; A5 passes via boundaryMeanLuma=106.3 and interiorMeanLuma=174.9 (difference=68.6), despite darkBoundaryFrac=0.377."
+    },
+    {
+      "designId": "memstick",
+      "attempt": 6,
+      "gatePass": false,
+      "failedGates": [
+        "A5_outline"
+      ],
+      "rawSha256": "9b27614968b340d25975b738935e0d807bce97c999418a25717c516d990d9d9e",
+      "gridSha256": "6a767188165d9d28014ebe0dccb16d3558331128dc016cb32d6aa16a893ac1d8",
+      "postSha256": "7170397b5699ada66ed7b164896b573f2fb3de0544ee89f47e809b06e7506180",
+      "manualVerdict": "NOT_ELIGIBLE_GATE_FAIL",
+      "strictDoublePass": false,
+      "reason": "Historical R31/R32/R33 memstick attempt failed the unchanged A5 outline gate; superseded by memstick a9."
+    },
+    {
+      "designId": "memstick",
+      "attempt": 7,
+      "gatePass": false,
+      "failedGates": [
+        "A5_outline"
+      ],
+      "rawSha256": "ffa84ff8898e12eade832cdd96fd9dbf98bc457a47e52c256bbfa28a40bb1a6c",
+      "gridSha256": "95db4844f0a447457eeffee7ac5bd84f8ba4bd5c5747f38ee11fcd6b53b7a6e8",
+      "postSha256": "ea91bea8af8d15b1ff71c0d29301fcc172bf659970a4c4a22e60b0a535759289",
+      "manualVerdict": "NOT_ELIGIBLE_GATE_FAIL",
+      "strictDoublePass": false,
+      "reason": "Historical R31/R32/R33 memstick attempt failed the unchanged A5 outline gate; superseded by memstick a9."
+    },
+    {
+      "designId": "memstick",
+      "attempt": 8,
+      "gatePass": false,
+      "failedGates": [
+        "A5_outline"
+      ],
+      "rawSha256": "91953e5a6eafd2781973f7922efd0f962ae7764277a674c33a90595dd1c90d1d",
+      "gridSha256": "77fa5d1068f8dc3db830d2a77bfff9ab680d2ff4826f4081952382d885980ede",
+      "postSha256": "4c9629797a6de8845e8683a67930c6a8b9f05ea985d357e5cdf2e52660cfcaef",
+      "manualVerdict": "NOT_ELIGIBLE_GATE_FAIL",
+      "strictDoublePass": false,
+      "reason": "Historical R31/R32/R33 memstick attempt failed the unchanged A5 outline gate; superseded by memstick a9."
+    }
+  ],
+  "current43": [
+    {
+      "designId": "ammopacktool",
+      "selectedAttempt": 9,
+      "verdict": "READABLE",
+      "latestR29Trial": {
+        "attempt": 7,
+        "gatePass": false,
+        "visualDisposition": "FAIL",
+        "rawSha256": "53d1f6f4a8c27cb5d6fcf56aaf7c2cd45e03eab7eed788b5c35dcaab13329d26"
+      },
+      "strictDoublePass": false,
+      "selectedRawSha256": "557ebfc93424751f34fee9be6a8fe45dc0e1cb4ac81e6d0b6d7adfa5ac449080",
+      "selectedGatePass": true,
+      "r30Attempt": 8,
+      "r30GatePass": false,
+      "r30RawSha256": "c12d178a42c77ca1ca8dd56ebf8e24a51143d735894b824ba118e60898339377",
+      "r30Verdict": "NOT_ELIGIBLE_GATE_FAIL",
+      "r31Attempt": 9,
+      "r31GatePass": true,
+      "r31Visual": "READABLE"
+    },
+    {
+      "designId": "ammopackweapon",
+      "selectedAttempt": 4,
+      "verdict": "PASS",
+      "latestR29Trial": null,
+      "strictDoublePass": true,
+      "selectedRawSha256": "0c1e5cb67f4e4621638b11fa0a8779e9c2a7d127ba129c72d3677ef297d8754d",
+      "selectedGatePass": true
+    },
+    {
+      "designId": "barrier",
+      "selectedAttempt": 10,
+      "verdict": "READABLE",
+      "latestR29Trial": {
+        "attempt": 9,
+        "gatePass": false,
+        "visualDisposition": "FAIL",
+        "rawSha256": "9970dd87ca2b15ae687d676535db7d22473016fc7e6ac2b232dc9292bb474dd2"
+      },
+      "strictDoublePass": false,
+      "selectedRawSha256": "a3ebe6203643c39ac043f77624c0a6ad5a95ccc87959ba0a307094042011e7a3",
+      "selectedGatePass": true,
+      "r30Attempt": 10,
+      "r30GatePass": true,
+      "r30RawSha256": "a3ebe6203643c39ac043f77624c0a6ad5a95ccc87959ba0a307094042011e7a3",
+      "r30Verdict": "READABLE"
+    },
+    {
+      "designId": "bulkheadkey",
+      "selectedAttempt": 3,
+      "verdict": "PASS",
+      "latestR29Trial": {
+        "attempt": 3,
+        "gatePass": true,
+        "visualDisposition": "PASS",
+        "rawSha256": "0c67b2505eadfa7d730bcf0998a6871fed15cd72d5b351325285829a9625c0b0"
+      },
+      "strictDoublePass": true,
+      "selectedRawSha256": "0c67b2505eadfa7d730bcf0998a6871fed15cd72d5b351325285829a9625c0b0",
+      "selectedGatePass": true
+    },
+    {
+      "designId": "cargocrate",
+      "selectedAttempt": 8,
+      "verdict": "READABLE",
+      "latestR29Trial": {
+        "attempt": 7,
+        "gatePass": false,
+        "visualDisposition": "FAIL",
+        "rawSha256": "dc644b08c48dc3c68e4a9ccc4deabf767ae83583adf81ab1ccaac2a502546c93"
+      },
+      "strictDoublePass": false,
+      "selectedRawSha256": "64ecbd8365bc884d93e1bacd979221ff68070407d63a256e09fe6c849ac08af1",
+      "selectedGatePass": true,
+      "r30Attempt": 8,
+      "r30GatePass": true,
+      "r30RawSha256": "64ecbd8365bc884d93e1bacd979221ff68070407d63a256e09fe6c849ac08af1",
+      "r30Verdict": "READABLE"
+    },
+    {
+      "designId": "cfoam",
+      "selectedAttempt": 4,
+      "verdict": "READABLE",
+      "latestR29Trial": {
+        "attempt": 4,
+        "gatePass": true,
+        "visualDisposition": "READABLE",
+        "rawSha256": "c817c5372ce86e0de3225fc6b8f7ef6443f568d7a29ff1cbab8f341cdb853e1d"
+      },
+      "strictDoublePass": false,
+      "selectedRawSha256": "c817c5372ce86e0de3225fc6b8f7ef6443f568d7a29ff1cbab8f341cdb853e1d",
+      "selectedGatePass": true
+    },
+    {
+      "designId": "cryocase",
+      "selectedAttempt": 2,
+      "verdict": "PASS",
+      "latestR29Trial": null,
+      "strictDoublePass": true,
+      "selectedRawSha256": "c82d39f7bb79d3d3c176604c50aea66c9e57f5e2275bb592c5796f9c753d307c",
+      "selectedGatePass": true
+    },
+    {
+      "designId": "datacube",
+      "selectedAttempt": 4,
+      "verdict": "READABLE",
+      "latestR29Trial": null,
+      "strictDoublePass": false,
+      "selectedRawSha256": "c669e9a369c671a4818945a078cb7b71fd388959230379cfde303aaa3c3cf948",
+      "selectedGatePass": true
+    },
+    {
+      "designId": "datacubebackup",
+      "selectedAttempt": 5,
+      "verdict": "PASS",
+      "latestR29Trial": null,
+      "strictDoublePass": true,
+      "selectedRawSha256": "8e116fb490977244ccd085fffba6b14594b9fc5ea52b798570d385838cbf9866",
+      "selectedGatePass": true
+    },
+    {
+      "designId": "datacubes",
+      "selectedAttempt": 9,
+      "verdict": "READABLE",
+      "latestR29Trial": null,
+      "strictDoublePass": false,
+      "selectedRawSha256": "5aa01ff32922eeb410016d2006daa0f2b0b63dc0c3d9379be29e1b4741521c04",
+      "selectedGatePass": true
+    },
+    {
+      "designId": "datacubetampered",
+      "selectedAttempt": 1,
+      "verdict": "PASS",
+      "latestR29Trial": null,
+      "strictDoublePass": true,
+      "selectedRawSha256": "0512d7d2ac0b7aa287eae7f18b318f902b7868eff944a9d0c2a28410c6aa9015",
+      "selectedGatePass": true
+    },
+    {
+      "designId": "datasphere",
+      "selectedAttempt": 8,
+      "verdict": "READABLE",
+      "latestR29Trial": null,
+      "strictDoublePass": false,
+      "selectedRawSha256": "fe23d0fa6da5f49601550634e461963b22c37a7d10c852622e7e78d4f6a3eb56",
+      "selectedGatePass": true
+    },
+    {
+      "designId": "decoder",
+      "selectedAttempt": 6,
+      "verdict": "READABLE",
+      "latestR29Trial": null,
+      "strictDoublePass": false,
+      "selectedRawSha256": "81b81c9ff0ccd77a9178c83f34a3011c4bc4af72f86abd13063bbd9e00eb246c",
+      "selectedGatePass": true
+    },
+    {
+      "designId": "disinfection",
+      "selectedAttempt": 8,
+      "verdict": "READABLE",
+      "latestR29Trial": {
+        "attempt": 8,
+        "gatePass": true,
+        "visualDisposition": "READABLE",
+        "rawSha256": "7576735f3e98123857ff88b35f774e647ee4b61a492c352ff5d49b7f2d1739c5"
+      },
+      "strictDoublePass": false,
+      "selectedRawSha256": "7576735f3e98123857ff88b35f774e647ee4b61a492c352ff5d49b7f2d1739c5",
+      "selectedGatePass": true
+    },
+    {
+      "designId": "flare",
+      "selectedAttempt": 2,
+      "verdict": "PASS",
+      "latestR29Trial": null,
+      "strictDoublePass": true,
+      "selectedRawSha256": "0ff644849ed10b6bb641b768a322410eb8963e32daa28e21e06671eefa55346a",
+      "selectedGatePass": true
+    },
+    {
+      "designId": "flashlight",
+      "selectedAttempt": 9,
+      "verdict": "READABLE",
+      "latestR29Trial": null,
+      "strictDoublePass": false,
+      "selectedRawSha256": "a4bd3dfa1f58df88bb3ba94ad78c46f45debc1708d54f06ee539ee8dec794e87",
+      "selectedGatePass": true
+    },
+    {
+      "designId": "fogrepeller",
+      "selectedAttempt": 3,
+      "verdict": "READABLE",
+      "latestR29Trial": {
+        "attempt": 3,
+        "gatePass": true,
+        "visualDisposition": "READABLE",
+        "rawSha256": "65939893519647c447a73168fe036c3dc8159245f97cf48c56bedf1b84e09813"
+      },
+      "strictDoublePass": false,
+      "selectedRawSha256": "65939893519647c447a73168fe036c3dc8159245f97cf48c56bedf1b84e09813",
+      "selectedGatePass": true
+    },
+    {
+      "designId": "glowstick",
+      "selectedAttempt": 4,
+      "verdict": "READABLE",
+      "latestR29Trial": {
+        "attempt": 3,
+        "gatePass": false,
+        "visualDisposition": "FAIL",
+        "rawSha256": "e6e1bfe185e4824de64c489c9c6b46ab8686e596e2a25613bb1f33f7b77fa3c6"
+      },
+      "strictDoublePass": false,
+      "selectedRawSha256": "5c4928b55db5314f159ddd7564447475e905472c10ba30c2429c2c2a3c7b90ed",
+      "selectedGatePass": true,
+      "r30Attempt": 4,
+      "r30GatePass": true,
+      "r30RawSha256": "5c4928b55db5314f159ddd7564447475e905472c10ba30c2429c2c2a3c7b90ed",
+      "r30Verdict": "READABLE"
+    },
+    {
+      "designId": "glp1",
+      "selectedAttempt": 4,
+      "verdict": "PASS",
+      "latestR29Trial": {
+        "attempt": 4,
+        "gatePass": true,
+        "visualDisposition": "PASS",
+        "rawSha256": "ee65ebb6f26c540cb62394c9b0fbd9a851b497a211aed064d6323738d6d7d513"
+      },
+      "strictDoublePass": true,
+      "selectedRawSha256": "ee65ebb6f26c540cb62394c9b0fbd9a851b497a211aed064d6323738d6d7d513",
+      "selectedGatePass": true
+    },
+    {
+      "designId": "glp2",
+      "selectedAttempt": 2,
+      "verdict": "PASS",
+      "latestR29Trial": null,
+      "strictDoublePass": true,
+      "selectedRawSha256": "ff9ae309b416779fa6c0b58f0bce8c85eb44beffff36bdae458c55c033e8c9bb",
+      "selectedGatePass": true
+    },
+    {
+      "designId": "grenade",
+      "selectedAttempt": 11,
+      "verdict": "READABLE",
+      "latestR29Trial": null,
+      "strictDoublePass": false,
+      "selectedRawSha256": "0e38e7779a82c6e57041cfb18c0e4132be9d306ed8092f5471dac656b3f88d21",
+      "selectedGatePass": true
+    },
+    {
+      "designId": "harddrive",
+      "selectedAttempt": 13,
+      "verdict": "READABLE",
+      "latestR29Trial": null,
+      "strictDoublePass": false,
+      "selectedRawSha256": "83e8b0b8467621300f8ea27dc567f9c0b90ad4fcf0a82a855490200eaa3b2fd6",
+      "selectedGatePass": true
+    },
+    {
+      "designId": "heavyfog",
+      "selectedAttempt": 5,
+      "verdict": "READABLE",
+      "latestR29Trial": {
+        "attempt": 5,
+        "gatePass": true,
+        "visualDisposition": "READABLE",
+        "rawSha256": "b372066de90d97de8abd129222e4607f3c8f917d711798491f060da5ce74617b"
+      },
+      "strictDoublePass": false,
+      "selectedRawSha256": "b372066de90d97de8abd129222e4607f3c8f917d711798491f060da5ce74617b",
+      "selectedGatePass": true
+    },
+    {
+      "designId": "highsec",
+      "selectedAttempt": 5,
+      "verdict": "READABLE",
+      "latestR29Trial": null,
+      "strictDoublePass": false,
+      "selectedRawSha256": "fa1b500cbd69d9a1c27e6026406e981c3bdc017e994dd530fe889cee98fb0528",
+      "selectedGatePass": true
+    },
+    {
+      "designId": "highsecopen",
+      "selectedAttempt": 6,
+      "verdict": "READABLE",
+      "latestR29Trial": {
+        "attempt": 5,
+        "gatePass": false,
+        "visualDisposition": "FAIL",
+        "rawSha256": "ff97de5656f3b608b362fc115daa8b861edac7840a079311f2fd00f765e0dba2"
+      },
+      "strictDoublePass": false,
+      "selectedRawSha256": "626610c1463fc8dff9d9ba5e49df45072cfa7ea441f562899851066ae9c81d9c",
+      "selectedGatePass": true,
+      "r30Attempt": 6,
+      "r30GatePass": true,
+      "r30RawSha256": "626610c1463fc8dff9d9ba5e49df45072cfa7ea441f562899851066ae9c81d9c",
+      "r30Verdict": "READABLE"
+    },
+    {
+      "designId": "hsu",
+      "selectedAttempt": 3,
+      "verdict": "READABLE",
+      "latestR29Trial": {
+        "attempt": 2,
+        "gatePass": false,
+        "visualDisposition": "FAIL",
+        "rawSha256": "49e854d3da3d0524185a56ccb5bb82cd1ec8a4b47d08d784eff16665862b269a"
+      },
+      "strictDoublePass": false,
+      "selectedRawSha256": "7fe784c08b67a4e96fc6ae7c28210571cb61c49852fce2a6b530f29aefe16fd0",
+      "selectedGatePass": true,
+      "r30Attempt": 3,
+      "r30GatePass": true,
+      "r30RawSha256": "7fe784c08b67a4e96fc6ae7c28210571cb61c49852fce2a6b530f29aefe16fd0",
+      "r30Verdict": "READABLE"
+    },
+    {
+      "designId": "keycard",
+      "selectedAttempt": 14,
+      "verdict": "READABLE",
+      "latestR29Trial": null,
+      "strictDoublePass": false,
+      "selectedRawSha256": "961f1a0ee6a94c9d1d59d4246e6e17c49be263637b5328e819b509bb8fcc9f0c",
+      "selectedGatePass": true
+    },
+    {
+      "designId": "lockmelter",
+      "selectedAttempt": 10,
+      "verdict": "READABLE",
+      "latestR29Trial": null,
+      "strictDoublePass": false,
+      "selectedRawSha256": "98dfd773533392088b5ac14a904768b7a9672224138511e26807d56dfadcc181",
+      "selectedGatePass": true
+    },
+    {
+      "designId": "medipack",
+      "selectedAttempt": 2,
+      "verdict": "PASS",
+      "latestR29Trial": null,
+      "strictDoublePass": true,
+      "selectedRawSha256": "456d97f293ab926c30464ef738e0e3c556dc663db8b51e9f68680a2ffdec9a40",
+      "selectedGatePass": true
+    },
+    {
+      "designId": "memstick",
+      "selectedAttempt": 9,
+      "verdict": "PASS",
+      "latestR29Trial": {
+        "attempt": 4,
+        "gatePass": false,
+        "visualDisposition": "FAIL",
+        "rawSha256": "1113683a524f0c36fe7ced16f5444f10fc4ff2641f8419c092b6f108c0869439"
+      },
+      "strictDoublePass": true,
+      "selectedRawSha256": "57d294166c79703716e5c5440399c683cf9c6b17b09e09e7a40d4aa19df07db4",
+      "selectedGatePass": true,
+      "r30Attempt": 5,
+      "r30GatePass": false,
+      "r30RawSha256": "e76b3660a2cd82adf84f60c1a935a59436a3107fa7ba877baeca22f5dbc0a71e",
+      "r30Verdict": "NOT_ELIGIBLE_GATE_FAIL",
+      "r31Attempt": 6,
+      "r31GatePass": false,
+      "r32Attempt": 7,
+      "r32GatePass": false,
+      "r33Attempt": 8,
+      "r33GatePass": false,
+      "r34Attempt": 9,
+      "r34GatePass": true,
+      "r34Visual": "PASS"
+    },
+    {
+      "designId": "microdrive",
+      "selectedAttempt": 14,
+      "verdict": "READABLE",
+      "latestR29Trial": null,
+      "strictDoublePass": false,
+      "selectedRawSha256": "43b159d1d3184ccafb05672db7a9592eed653909a1dbb4734996f1a38bb1a0eb",
+      "selectedGatePass": true
+    },
+    {
+      "designId": "mwp",
+      "selectedAttempt": 3,
+      "verdict": "PASS",
+      "latestR29Trial": null,
+      "strictDoublePass": true,
+      "selectedRawSha256": "2d5c19c591807029ab937fb11ac5f634d94889c2021876c7f04587a4fce6541a",
+      "selectedGatePass": true
+    },
+    {
+      "designId": "osip",
+      "selectedAttempt": 8,
+      "verdict": "READABLE",
+      "latestR29Trial": null,
+      "strictDoublePass": false,
+      "selectedRawSha256": "3f259eb7863058eccc4d5245800ad986d60567ca255a5c5c4d15016c92e9f432",
+      "selectedGatePass": true
+    },
+    {
+      "designId": "personnel",
+      "selectedAttempt": 2,
+      "verdict": "READABLE",
+      "latestR29Trial": {
+        "attempt": 2,
+        "gatePass": true,
+        "visualDisposition": "READABLE",
+        "rawSha256": "126fb83741e9d7995bb1ebbc3cc6c3a14b6c281e1861a650b720e99c523b657f"
+      },
+      "strictDoublePass": false,
+      "selectedRawSha256": "126fb83741e9d7995bb1ebbc3cc6c3a14b6c281e1861a650b720e99c523b657f",
+      "selectedGatePass": true
+    },
+    {
+      "designId": "plant",
+      "selectedAttempt": 6,
+      "verdict": "READABLE",
+      "latestR29Trial": null,
+      "strictDoublePass": false,
+      "selectedRawSha256": "86a386514b19429e89c3a41750a6f8ae7edec4e7b4417e586d7e84934209d675",
+      "selectedGatePass": true
+    },
+    {
+      "designId": "portalkey",
+      "selectedAttempt": 4,
+      "verdict": "PASS",
+      "latestR29Trial": {
+        "attempt": 3,
+        "gatePass": false,
+        "visualDisposition": "FAIL",
+        "rawSha256": "4abcc617af06ac57599a14ef095fc42bc30ebde0730da5f746337c1819aa7047"
+      },
+      "strictDoublePass": true,
+      "selectedRawSha256": "e03d3d18a766e5a929dc5c88fc7bd7a6cd5841079abe5537207913776ee3b742",
+      "selectedGatePass": true,
+      "r30Attempt": 4,
+      "r30GatePass": true,
+      "r30RawSha256": "e03d3d18a766e5a929dc5c88fc7bd7a6cd5841079abe5537207913776ee3b742",
+      "r30Verdict": "PASS"
+    },
+    {
+      "designId": "powercell",
+      "selectedAttempt": 2,
+      "verdict": "PASS",
+      "latestR29Trial": {
+        "attempt": 2,
+        "gatePass": true,
+        "visualDisposition": "PASS",
+        "rawSha256": "be676ad7d1df42eef7f635e1c8da54202897a29dfa93c4dfdbdb900969312d3c"
+      },
+      "strictDoublePass": true,
+      "selectedRawSha256": "be676ad7d1df42eef7f635e1c8da54202897a29dfa93c4dfdbdb900969312d3c",
+      "selectedGatePass": true
+    },
+    {
+      "designId": "sedatives",
+      "selectedAttempt": 12,
+      "verdict": "READABLE",
+      "latestR29Trial": null,
+      "strictDoublePass": false,
+      "selectedRawSha256": "ec7eaf083d642c89306e7496fc59f0df544d8782faae9a6148e5474f11308ba7",
+      "selectedGatePass": true
+    },
+    {
+      "designId": "shapedmine",
+      "selectedAttempt": 5,
+      "verdict": "READABLE",
+      "latestR29Trial": {
+        "attempt": 4,
+        "gatePass": false,
+        "visualDisposition": "FAIL",
+        "rawSha256": "29a58bbdc59e3ea5e90af04e526c08df0be7bea92b7a024d0a33cbb2585a5cac"
+      },
+      "strictDoublePass": false,
+      "selectedRawSha256": "4ef3be758a04b259f22f6ef1e8085e6f79672f80da0f38526ffa53129defac21",
+      "selectedGatePass": true,
+      "r30Attempt": 5,
+      "r30GatePass": true,
+      "r30RawSha256": "4ef3be758a04b259f22f6ef1e8085e6f79672f80da0f38526ffa53129defac21",
+      "r30Verdict": "READABLE"
+    },
+    {
+      "designId": "syringehealth",
+      "selectedAttempt": 4,
+      "verdict": "PASS",
+      "latestR29Trial": {
+        "attempt": 4,
+        "gatePass": true,
+        "visualDisposition": "PASS",
+        "rawSha256": "8c55b0c7e7d48c260803536b4e295aa72342d1867ee33aad110b66489ccbe37f"
+      },
+      "strictDoublePass": true,
+      "selectedRawSha256": "8c55b0c7e7d48c260803536b4e295aa72342d1867ee33aad110b66489ccbe37f",
+      "selectedGatePass": true
+    },
+    {
+      "designId": "syringemelee",
+      "selectedAttempt": 4,
+      "verdict": "READABLE",
+      "latestR29Trial": {
+        "attempt": 4,
+        "gatePass": true,
+        "visualDisposition": "READABLE",
+        "rawSha256": "650048383c9a5e03ddd0f684faa35feb4d05252c3ec005a21a51c2f92eac87ef"
+      },
+      "strictDoublePass": false,
+      "selectedRawSha256": "650048383c9a5e03ddd0f684faa35feb4d05252c3ec005a21a51c2f92eac87ef",
+      "selectedGatePass": true
+    },
+    {
+      "designId": "tripminefrag",
+      "selectedAttempt": 5,
+      "verdict": "READABLE",
+      "latestR29Trial": null,
+      "strictDoublePass": false,
+      "selectedRawSha256": "d938484f404220289d1eaea3616f94f609e7e68850f3d6992d2be0f06eacc9e0",
+      "selectedGatePass": true
+    },
+    {
+      "designId": "tripmineglue",
+      "selectedAttempt": 4,
+      "verdict": "READABLE",
+      "latestR29Trial": {
+        "attempt": 4,
+        "gatePass": true,
+        "visualDisposition": "READABLE",
+        "rawSha256": "b9ea1f4ca28233136688f5fe6429fddadbe219921fd2d18d107ce12b30d1901c"
+      },
+      "strictDoublePass": false,
+      "selectedRawSha256": "b9ea1f4ca28233136688f5fe6429fddadbe219921fd2d18d107ce12b30d1901c",
+      "selectedGatePass": true
+    }
+  ]
+}
