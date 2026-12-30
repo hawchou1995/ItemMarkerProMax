@@ -1716,7 +1716,7 @@ Check(pluginHostSource.Contains("bool placementDefault = false;", StringComparis
 int patchAllIndex = pluginHostSource.IndexOf("new Harmony(PluginInfo.GUID).PatchAll(typeof(Plugin).Assembly);", StringComparison.Ordinal);
 int patchBeginIndex = pluginHostSource.IndexOf("[DIAG] startup: harmony patchall begin", StringComparison.Ordinal);
 int patchDoneIndex = pluginHostSource.IndexOf("[DIAG] startup: harmony patchall done", StringComparison.Ordinal);
-Check(pluginHostSource.Contains("[DIAG] build: 1.5.4-rc2 stack-safe custom-data hooks + marker-side bottom anchor + placement diagnostics", StringComparison.Ordinal)
+Check(pluginHostSource.Contains("[DIAG] build: 1.5.5 paced NB visibility + stack-safe custom-data hooks + marker-side bottom anchor + placement diagnostics", StringComparison.Ordinal)
     && patchBeginIndex > 0 && patchAllIndex > patchBeginIndex && patchDoneIndex > patchAllIndex
     && pluginHostSource.IndexOf("[DIAG] startup: init complete", StringComparison.Ordinal) > patchDoneIndex,
     "the startup banner names this rc2 build, the log brackets Harmony PatchAll, and initialization completion is recorded so a startup failure can be placed");
@@ -2090,7 +2090,7 @@ var packageRoot = packageManifest.RootElement;
 Check(packageRoot.GetProperty("version_number").GetString() == expectedBuildVersion, "package version matches the project version (" + expectedBuildVersion + ")");
 Check(packageRoot.GetProperty("name").GetString() == "ItemMarkerProMax", "package name");
 var dependencies = packageRoot.GetProperty("dependencies").EnumerateArray().Select(d => d.GetString()).ToList();
-Check(dependencies.Count == 2 && dependencies[0] == "BepInEx-BepInExPack_GTFO-3.2.4" && dependencies[1] == "HawChow-HawCore-1.1.0", "package depends on BepInExPack_GTFO 3.2.4 and hard-depends on HawChow-HawCore 1.1.0");
+Check(dependencies.Count == 2 && dependencies[0] == "BepInEx-BepInExPack_GTFO-3.2.4" && dependencies[1] == "HawChow-HawCore-1.3.28", "package depends on BepInExPack_GTFO 3.2.4 and hard-depends on HawChow-HawCore 1.3.28");
 // Hard dependency: the BepInDependency attribute (>=1.1.0) and the project reference to HawCore.csproj; the core is a
 // package dependency, never bundled (the package readback in Build-Package.ps1 asserts exactly one DLL).
 Check(pluginHostSource.Contains("[BepInDependency(\"HawChow.HawCore\", \">=1.1.0\")]", StringComparison.Ordinal), "the plugin declares the hard HawChow.HawCore >=1.1.0 dependency");
@@ -3764,6 +3764,32 @@ Check(Version.TryParse(expectedBuildVersion, out Version parsedBuildVersion) && 
 Match pluginInfoVersion = Regex.Match(Source("PluginInfo.cs"), @"VERSION\s*=\s*""([^""]+)""");
 Check(pluginInfoVersion.Success && pluginInfoVersion.Groups[1].Value == expectedBuildVersion,
     "PluginInfo.VERSION agrees with the project version (" + expectedBuildVersion + ")");
+// --- 1.5.5: the NB-only hidden->visible native Show is paced per frame (NbShowPacer); nothing else is delayed
+NbShowPacerTests.Run(Check);
+Check(baseSource.Contains("if (SessionShowPaced() && !TryPaceSessionShow())", StringComparison.Ordinal)
+    && baseSource.Contains("private bool SessionShowPaced()", StringComparison.Ordinal)
+    && baseSource.Contains("m_sessionShowReleasing = true;", StringComparison.Ordinal)
+    && baseSource.Contains("internal bool ReleaseSessionShow()", StringComparison.Ordinal)
+    && baseSource.Contains("internal void CancelSessionShow()", StringComparison.Ordinal),
+    "only the NB-only hidden->visible write goes through the per-frame pacer, and its queued release re-validates through the same gate");
+Check(Regex.Match(baseSource, @"protected virtual void OnDestroy\(\)[\s\S]*?\n    \}").Value.Contains("CancelSessionShow();", StringComparison.Ordinal)
+    && sessionWriteBody.Value.Contains("CancelSessionShow();", StringComparison.Ordinal)
+    && !sessionPassBody.Value.Contains("SetVisible(true)", StringComparison.Ordinal),
+    "destroying a marker or clearing its session highlight drops a queued Show, and the periodic pass still decides through WriteVisible");
+Check(managerSource.Contains("private static readonly NbShowPacer _sessionShowPacer = new();", StringComparison.Ordinal)
+    && managerSource.Contains("internal static bool RequestSessionShow(ItemMarkerBase marker, int key)", StringComparison.Ordinal)
+    && managerSource.Contains("internal static void PumpSessionShows(int frame)", StringComparison.Ordinal)
+    && managerSource.Contains("internal static void CancelSessionShow(int key)", StringComparison.Ordinal)
+    && managerSource.Contains("_sessionShowPacer.Reset();", StringComparison.Ordinal)
+    && managerSource.Contains("[NB] show frame=", StringComparison.Ordinal),
+    "one bounded pacer serves command, receive and periodic writers; clearing the session marks resets it and the drain logs one bounded [NB] show line");
+string nbShowHost = Source("Framework/ItemMarkerHost.cs");
+int nbShowHostGuard = nbShowHost.IndexOf("if (ItemMarkerProMax.Plugin.MarkersEnabled)", StringComparison.Ordinal);
+Check(nbShowHost.Contains("ItemMarkerManager.PumpSessionShows(Time.frameCount);", StringComparison.Ordinal)
+    && nbShowHost.IndexOf("ItemMarkerManager.PumpSessionShows(Time.frameCount);", StringComparison.Ordinal)
+        > nbShowHost.IndexOf("SessionMarkRuntime.ProcessPending(now);", StringComparison.Ordinal)
+    && nbShowHost.IndexOf("ItemMarkerManager.PumpSessionShows(Time.frameCount);", StringComparison.Ordinal) > nbShowHostGuard,
+    "the host drains the queued NB-only shows once per frame after the session pass and the network drain, behind the master switch");
 // --- 1.5.4-rc2 crash regression: item custom-data events reach the session index through the three legacy derived
 // pickup hooks exactly once. Patching ItemInLevel.OnCustomDataUpdated (base) next to the three overrides doubled the
 // callback and drove the IL2CPP reverse-pinvoke stack into unbounded recursion; no base or duplicate

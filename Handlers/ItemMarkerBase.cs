@@ -360,7 +360,10 @@ public abstract class ItemMarkerBase : MonoBehaviour
         if (highlighted)
             ItemMarkerManager.RegisterSessionHighlight(this);
         else
+        {
             ItemMarkerManager.UnregisterSessionHighlight(this);
+            CancelSessionShow();
+        }
 
         if (changed && !IsDiscovered)
             RefreshSessionMarkVisibility(false);
@@ -546,13 +549,74 @@ public abstract class ItemMarkerBase : MonoBehaviour
         if (interaction == eNavMarkerInteractionType.Show)
         {
             if (!m_marker.IsVisible)
+            {
+                // Only the NB-only hidden->visible write is paced per frame; a ping window, dev mode, ordinary discovery
+                // and every Hide keep their immediate write.
+                if (SessionShowPaced() && !TryPaceSessionShow())
+                    return;
                 m_marker.SetVisible(true);
+            }
         }
         else if (interaction == eNavMarkerInteractionType.Hide)
         {
+            CancelSessionShow();
             if (m_marker.IsVisible)
                 m_marker.SetVisible(false);
         }
+    }
+
+    // Queued first Show of an NB-only marker (see NbShowPacer): local instance key, whether a deferred write waits, and
+    // whether the drain is writing it now. Managed state only, so a destroyed marker can still cancel its own entry.
+    private int m_sessionShowKey;
+    private bool m_sessionShowPending;
+    private bool m_sessionShowReleasing;
+
+    [HideFromIl2Cpp]
+    private bool SessionShowPaced()
+        => !m_sessionShowReleasing && SessionMarkOnlyDisplay && !ItemMarkerManager.DevMode && m_markerForceVisibleTimer < Clock.Time;
+
+    [HideFromIl2Cpp]
+    private bool TryPaceSessionShow()
+    {
+        m_sessionShowKey = GetInstanceID();
+        if (ItemMarkerManager.RequestSessionShow(this, m_sessionShowKey))
+            return true;
+        m_sessionShowPending = true;
+        return false;
+    }
+
+    /// <summary>Drops a queued Show (hide, clear, reset, destroy); managed state only, safe on a dead native handle.</summary>
+    [HideFromIl2Cpp]
+    internal void CancelSessionShow()
+    {
+        if (!m_sessionShowPending)
+            return;
+        m_sessionShowPending = false;
+        ItemMarkerManager.CancelSessionShow(m_sessionShowKey);
+    }
+
+    /// <summary>Writes a queued Show now after re-checking alive, NB-only, still highlighted, zone/dimension and instance
+    /// eligibility through the one session gate. Called only from the pacer's frame drain.</summary>
+    [HideFromIl2Cpp]
+    internal bool ReleaseSessionShow()
+    {
+        if (!m_sessionShowPending)
+            return false;
+        m_sessionShowPending = false;
+        if (!ItemMarkerProMax.Plugin.MarkersEnabled || m_marker == null || m_marker.IsVisible || !SessionMarkOnlyDisplay)
+            return false;
+        if (!SessionMarkSpaceAllows() || !SessionMarkInstanceAllows())
+            return false;
+        m_sessionShowReleasing = true;
+        try
+        {
+            WriteVisible(eNavMarkerInteractionType.Show);
+        }
+        finally
+        {
+            m_sessionShowReleasing = false;
+        }
+        return true;
     }
 
     [HideFromIl2Cpp]
@@ -641,6 +705,7 @@ public abstract class ItemMarkerBase : MonoBehaviour
 
     protected virtual void OnDestroy()
     {
+        CancelSessionShow();
         if (m_marker != null)
             GuiManager.NavMarkerLayer.RemoveMarker(m_marker);
         SNetEventAPI.OnResetSession -= OnResetSession;

@@ -262,7 +262,7 @@ public sealed class Plugin : BasePlugin
         // Build marker, so the log alone says which build is loaded: this rc2 candidate drops the duplicate base
         // OnCustomDataUpdated hooks that overflowed the startup stack; it still carries the sprite-pivot bottom-anchor
         // fix and the optional [诊断] 放置诊断 block.
-        Logs.LogInfo("[DIAG] build: 1.5.4-rc2 stack-safe custom-data hooks + marker-side bottom anchor + placement diagnostics");
+        Logs.LogInfo("[DIAG] build: 1.5.5 paced NB visibility + stack-safe custom-data hooks + marker-side bottom anchor + placement diagnostics");
         Logs.LogInfo($"{PluginInfo.NAME} {PluginInfo.VERSION} loaded");
         Logs.LogInfo("[DIAG] startup: init complete");
     }

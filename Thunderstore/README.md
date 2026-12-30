@@ -28,16 +28,18 @@
 - 在终端输入 `NB` 按终端所在区标记；在聊天输入 `/NB` 按自己所在区标记。`NB RES` 筛资源包，`NB CON` 筛消耗品，`-R` 只清本局 NB 标记，不影响普通发现。
 - 资源包、消耗品和设施标记可共享给发令时已在本局的兼容队友。共享完整的拾取物标记需要双方更新；无法确认身份的物品只在本机显示。接收端用自己的图标配置，不传输图片。
 
+- 加载与显示（1.5.5）：图标在 1.5.4 已改为插件启动加载时读取；进关电梯后段的索引补齐在 1.5.4 起按原生列表分帧进行，1.5.5 进一步把 NB 新增标记的显示分摊到多帧，并增加有界计时。本轮未做双端实机验证，不承诺实际改善。共享、去重、`-R`、回档恢复与原有 Ping 行为保持不变。
+
 ## 依赖
 
 - 必需：**BepInExPack_GTFO 3.2.4**。
-- **硬依赖：HawCore ≥ 1.1.0**（Thunderstore 包 `HawChow-HawCore-1.1.0`，GUID `HawChow.HawCore`）。会话标记共享用到的 Steam 大厅能力发现、逐队友握手、逐条收发与门控都在 `HawCore.dll` 中；缺少 HawCore 时 BepInEx 会拒绝加载本插件。HawCore 是包依赖，不随本包分发第二份 `HawCore.dll`。
+- **硬依赖：HawCore ≥ 1.1.0**（Thunderstore 包 `HawChow-HawCore-1.3.28`，GUID `HawChow.HawCore`）。会话标记共享用到的 Steam 大厅能力发现、逐队友握手、逐条收发与门控都在 `HawCore.dll` 中；缺少 HawCore 时 BepInEx 会拒绝加载本插件。HawCore 是包依赖，不随本包分发第二份 `HawCore.dll`。
 - 不需要 TheArchive、Hikaria.Core、DropItem 或 GTFO-API。
 
 ## 安装
 
 1. 通过 mod manager 安装；也可以把压缩包中的 `BepInEx/plugins/ItemMarkerProMax/` 解压到 GTFO 游戏目录。
-2. 确认已安装 BepInExPack_GTFO 3.2.4（以及硬依赖 `HawChow-HawCore-1.1.0`），然后启动游戏一次，让 BepInEx 生成配置文件。
+2. 确认已安装 BepInExPack_GTFO 3.2.4（以及硬依赖 `HawChow-HawCore-1.3.28`），然后启动游戏一次，让 BepInEx 生成配置文件。
 3. 图标位于 `BepInEx/plugins/ItemMarkerProMax/Assets/icons/`。手动更新时保留完整插件文件夹，让 DLL 与 `Assets`、`Settings` 相邻；不要把 DLL 单独放到 `plugins` 根目录。
 
 ## 配置

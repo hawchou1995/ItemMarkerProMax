@@ -43,5 +43,6 @@
     <Compile Include="..\Framework\SessionMark\SessionMarkPublishLedger.cs" Link="Framework\SessionMark\SessionMarkPublishLedger.cs" />
     <Compile Include="..\Framework\SessionMark\SessionMarkIndexPolicy.cs" Link="Framework\SessionMark\SessionMarkIndexPolicy.cs" />
     <Compile Include="..\Framework\SessionMark\SessionMarkCommandPolicy.cs" Link="Framework\SessionMark\SessionMarkCommandPolicy.cs" />
+    <Compile Include="..\Framework\SessionMark\NbShowPacer.cs" Link="Framework\SessionMark\NbShowPacer.cs" />
   </ItemGroup>
 </Project>

@@ -1,11 +1,18 @@
 # ItemMarkerProMax
 
-为 GTFO 中已发现的物品和关卡设施显示导航标记的 BepInEx IL2CPP 插件。当前版本 **1.5.4**，基于上游 **Hikaria ItemMarker 1.1.0** 移植并独立维护。
+为 GTFO 中已发现的物品和关卡设施显示导航标记的 BepInEx IL2CPP 插件。当前版本 **1.5.5**，基于上游 **Hikaria ItemMarker 1.1.0** 移植并独立维护。
 
 - Thunderstore：`HawChow-ItemMarkerProMax`
 - 反馈渠道：[qingju.me](https://qingju.me) ｜ 开黑语音频道：[小黑盒语音](https://chat.xiaoheihe.cn/in1wpsjd)
 - 上游项目：[Mamizu1028/GTFO_ItemMarker](https://github.com/Mamizu1028/GTFO_ItemMarker)（作者 Hikaria / Mamizu1028，上游版本 1.1.0，移植基准提交 `5b147221326d48402a874e2f625c63f6ef15b871`）
-- 前置核心：[HawCore](https://github.com/hawchou1995/HawCore)（Thunderstore 包 `HawChow-HawCore-1.1.0`，GUID `HawChow.HawCore`）
+- 前置核心：[HawCore](https://github.com/hawchou1995/HawCore)（Thunderstore 包 `HawChow-HawCore-1.3.28`，GUID `HawChow.HawCore`）
+
+## 1.5.5 更新要点
+
+- 把 NB 新增标记的隐藏→显示原生写入分摊到多帧：同一帧内命令、接收与周期刷新共享每帧至多 4 个的预算，其余标记排队并在后续帧逐批写入；标记隐藏、清除、回档、重置或销毁时立即取消其排队项，队列设硬上限且超限时立即显示不丢标记。
+- 收包链路增加有界计时回执（`[NB] timing:`，每类每次运行至多 4 行）并改为按节点分桶解析，属于观测与开销优化，不承诺性能改善数字；本轮未做双端实机验证。
+- 离线测试新增 `tests/NbShowPacerTests.cs` 的分帧调度行为检查；`scripts/Verify-NativeIndexLogs.py` 默认验收目标更新为 1.5.5，保留 1.5.4-rc2 legacy 契约（共 35 条合成自检用例）。
+- NB 共享、去重、`-R`、回档恢复与原有 Ping 行为保持不变；线协议、身份规则与去重规则不变。
 
 ## 1.5.4 更新要点
 
@@ -24,7 +31,7 @@
 
 ## 安装与依赖
 
-- 依赖 `BepInEx-BepInExPack_GTFO-3.2.4` 与 `HawChow-HawCore-1.1.0`（硬依赖，缺少 HawCore 时 BepInEx 拒绝加载本模组）。包内不附带第二份 `HawCore.dll`。
+- 依赖 `BepInEx-BepInExPack_GTFO-3.2.4` 与 `HawChow-HawCore-1.3.28`（硬依赖，缺少 HawCore 时 BepInEx 拒绝加载本模组）。包内不附带第二份 `HawCore.dll`。
 - 安装包内 `BepInEx/plugins/ItemMarkerProMax/ItemMarkerProMax.dll` 与随附 `Assets`、`Settings` 到游戏对应目录即可。
 - 配置保存在 HawCore 全局模组配置中（`%USERPROFILE%/AppData/LocalLow/GTFO_HawCore/ItemMarkerProMax.cfg`），所有游戏档位共用一份；旧版 `BepInEx/config/QingJu.ItemMarkerProMax.cfg` 只读，不会被改写。
 

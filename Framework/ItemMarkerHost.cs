@@ -39,6 +39,7 @@ public class ItemMarkerHost : MonoBehaviour
                 Hikaria.ItemMarker.Managers.IconManager.PollMissingGroup(now);
                 Hikaria.ItemMarker.SessionMarks.SessionMarkRuntime.Tick(now);
                 if (HawCore.HawSharingModule.Active) Hikaria.ItemMarker.SessionMarks.SessionMarkRuntime.ProcessPending(now);
+                Hikaria.ItemMarker.Managers.ItemMarkerManager.PumpSessionShows(Time.frameCount);
             }
             applied = true;
         }

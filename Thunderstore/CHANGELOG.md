@@ -1,5 +1,12 @@
 # 更新日志
 
+## 1.5.5 — 2026-12-30
+
+- **1.5.5（尚未双端实机验证，无性能改善数字结论）**：1.5.4 已在插件启动加载时读取图标，并在进关电梯后段按原生列表分帧补索引；1.5.5 进一步把 NB 新增标记的显示分摊到多帧，并增加有界计时。尚未实机验证，不承诺实际改善。启动日志构建标识为 `[DIAG] build: 1.5.5 paced NB visibility + stack-safe custom-data hooks + marker-side bottom anchor + placement diagnostics`，可与 1.5.4-rc1/rc2 区分。
+- NB 共享、去重、`-R`、回档恢复与原有 Ping 行为保持不变；线协议、身份规则与去重规则不变。
+- Thunderstore 包依赖与安装说明中的前置核心同步为 `HawChow-HawCore-1.3.28`（插件声明的最低运行版本仍为 HawCore ≥ 1.1.0，DLL 未改）。
+- 反馈渠道：[qingju.me](https://qingju.me) ｜ 开黑语音频道：[小黑盒语音](https://chat.xiaoheihe.cn/in1wpsjd)。
+
 ## 1.5.4 — 2026-12-29
 
 - 修复加载阶段栈溢出风险：移除 `ItemInLevel.OnCustomDataUpdated` 基类与 3 个派生拾取物上重复新增的 Harmony 挂接，以及指向与 `ItemInLevel.OnCustomDataUpdated` 共享空桩的 `ItemReplicationManager.OnItemDeSpawn` 挂接及其无调用的索引方法；自定义数据更新继续由原有的 3 个派生补丁转发，经现有回调与索引实时可用性读取只处理一次；其余生命周期挂接、NB 线协议与身份规则不变。启动日志新增 `[DIAG] startup: harmony patchall begin/done` 与 `init complete` 打点，构建标识为 `[DIAG] build: 1.5.4-rc2 stack-safe custom-data hooks + marker-side bottom anchor + placement diagnostics`。

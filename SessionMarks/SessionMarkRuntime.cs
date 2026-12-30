@@ -31,6 +31,9 @@ internal static class SessionMarkRuntime
     private static readonly List<SessionMarkTarget> Targets = new();
     private static readonly List<SessionMarkBatch> Incoming = new();
 
+    /// <summary>The empty candidate list a node-bearing entry with no bucket resolves against: no match, never a snapshot.</summary>
+    private static readonly List<ItemMarkerBase> NoCandidates = new();
+
     /// <summary>
     /// The sink the drain hands to the dispatch, bound once: a method group converted inside the per-frame call would
     /// allocate a delegate on every frame of the process, which is exactly the kind of per-frame cost this build removes.
@@ -86,6 +89,14 @@ internal static class SessionMarkRuntime
     private static Il2CppSystem.Action _factoryBuiltCallback;
     private static int _shareReceipts;
     private static int _receiveReceipts;
+    private static int _localTimingReceipts;
+    private static int _receiveTimingReceipts;
+
+    /// <summary>
+    /// Bounded default timing receipts per kind and run: the first event and a few after it. Only a command or a received
+    /// batch writes one, never a frame.
+    /// </summary>
+    private const int MaxTimingReceipts = 4;
 
     // Bounded re-resolution of entries that could not be matched yet (a teammate's entry or a rollback snapshot whose
     // instance the index is still backfilling). Cleared on every nonce rotation / rollback / new run / sharing disable.
@@ -488,10 +499,14 @@ internal static class SessionMarkRuntime
 
         long sharedAt = Stopwatch.GetTimestamp();
 
+        double scanMilliseconds = ElapsedMilliseconds(startedAt, scannedAt);
+        double applyMilliseconds = ElapsedMilliseconds(scannedAt, appliedAt);
+        double shareMilliseconds = ElapsedMilliseconds(appliedAt, sharedAt);
         ReportCommandDiagnostics(plan.EntryPoint, target, dimension, crossZone, Targets.Count, skipped,
-            ElapsedMilliseconds(startedAt, scannedAt),
-            ElapsedMilliseconds(scannedAt, appliedAt),
-            ElapsedMilliseconds(appliedAt, sharedAt));
+            scanMilliseconds, applyMilliseconds, shareMilliseconds);
+        ReportLocalTiming(plan.EntryPoint, Targets.Count, skipped, shared.Count,
+            scanMilliseconds, applyMilliseconds, shareMilliseconds,
+            ElapsedMilliseconds(startedAt, sharedAt));
 
         return SessionMarkOutput.Result(
             plan.EntryPoint, SessionMarkVisibility.MarkedCount(Targets.Count, skipped));
@@ -661,6 +676,71 @@ internal static class SessionMarkRuntime
         catch (Exception)
         {
             // A diagnostic may never disturb the command it describes.
+        }
+    }
+
+    /// <summary>
+    /// Default bounded receipt of one command pipeline: the engine frame it ran in, its counts and its scan/apply/share
+    /// spans plus the whole pipeline total. It measures this pipeline only, never the frame it sat in, and it does not
+    /// read a shown count - that optional diagnostic keeps its own <see cref="MarkerPlacementDiagnostics"/> gate. At
+    /// most <see cref="MaxTimingReceipts"/> lines are written per run.
+    /// </summary>
+    private static void ReportLocalTiming(
+        SessionMarkEntryPoint entry,
+        int targets,
+        int skipped,
+        int shared,
+        double scanMilliseconds,
+        double applyMilliseconds,
+        double shareMilliseconds,
+        double totalMilliseconds)
+    {
+        if (_localTimingReceipts >= MaxTimingReceipts)
+            return;
+
+        _localTimingReceipts++;
+        try
+        {
+            Logs.LogInfo($"[NB] timing: kind=local entry={entry} frame={Time.frameCount} targets={targets}"
+                + $" skipped={skipped} shared={shared} scanMs={scanMilliseconds:0.###}"
+                + $" applyMs={applyMilliseconds:0.###} shareMs={shareMilliseconds:0.###} totalMs={totalMilliseconds:0.###}");
+        }
+        catch (Exception)
+        {
+            // A timing receipt may never disturb the command it describes.
+        }
+    }
+
+    /// <summary>
+    /// Default bounded receipt of one received batch: the engine frame it was applied in, its entry outcomes and the
+    /// resolve/highlight spans plus the batch total. Spans cover this apply pass only, never the frame. At most
+    /// <see cref="MaxTimingReceipts"/> lines are written per run.
+    /// </summary>
+    private static void ReportReceiveTiming(
+        int entries,
+        int applied,
+        int unresolved,
+        int duplicate,
+        int unmarkable,
+        int deferred,
+        double resolveMilliseconds,
+        double highlightMilliseconds,
+        double totalMilliseconds)
+    {
+        if (_receiveTimingReceipts >= MaxTimingReceipts)
+            return;
+
+        _receiveTimingReceipts++;
+        try
+        {
+            Logs.LogInfo($"[NB] timing: kind=receive frame={Time.frameCount} entries={entries} applied={applied}"
+                + $" unresolved={unresolved} duplicate={duplicate} unmarkable={unmarkable} deferred={deferred}"
+                + $" resolveMs={resolveMilliseconds:0.###} highlightMs={highlightMilliseconds:0.###}"
+                + $" totalMs={totalMilliseconds:0.###}");
+        }
+        catch (Exception)
+        {
+            // A timing receipt may never disturb the batch it describes.
         }
     }
 
@@ -1024,7 +1104,15 @@ internal static class SessionMarkRuntime
         int facilityMarkers = 0;
         int pickupReceived = 0;
         int pickupApplied = 0;
-        List<ItemMarkerBase> snapshot = ItemMarkerManager.SnapshotMarkers();
+        long startedAt = Stopwatch.GetTimestamp();
+        long resolveTicks = 0;
+        long highlightTicks = 0;
+        // The marker snapshot is built on the first entry that really needs resolving: a batch that is all duplicates
+        // allocates nothing. Its node buckets are built once from that snapshot, so an entry carrying a node is only
+        // compared against the candidates of that node; an entry without a node and a bucket build that could not read
+        // every candidate keep the original full snapshot.
+        List<ItemMarkerBase> snapshot = null;
+        Dictionary<int, List<ItemMarkerBase>> nodeBuckets = null;
         for (int index = 0; index < batch.Items.Count; index++)
         {
             SessionMarkItem item = batch.Items[index];
@@ -1032,6 +1120,7 @@ internal static class SessionMarkRuntime
             if (isPickupReplicator)
                 pickupReceived++;
 
+            long entryStart = Stopwatch.GetTimestamp();
             // One entry that cannot be applied - a dead handle, an unreadable instance - is dropped on its own; the rest of
             // the batch is still applied.
             try
@@ -1045,14 +1134,28 @@ internal static class SessionMarkRuntime
                     // The entry is already in this run's store: a repeated packet (or a second copy of the same scan). It
                     // is counted instead of vanishing, so "applied=0 unresolved=0" can never mean "duplicates" by accident.
                     duplicate++;
+                    resolveTicks += Stopwatch.GetTimestamp() - entryStart;
                     continue;
                 }
 
-                if (!SessionMarkScanner.TryResolve(item, out ItemMarkerBase marker, snapshot))
+                if (snapshot == null)
+                {
+                    snapshot = ItemMarkerManager.SnapshotMarkers();
+                    nodeBuckets = SessionMarkScanner.BuildNodeBuckets(snapshot);
+                }
+
+                // A node-bearing entry can only match a candidate on that node (SessionMarkMatch.Accepts), so it is
+                // answered from that node's bucket; a missing bucket answers "no candidates" instead of scanning all.
+                List<ItemMarkerBase> candidates = snapshot;
+                if (item.NodeId != 0 && nodeBuckets != null && !nodeBuckets.TryGetValue(item.NodeId, out candidates))
+                    candidates = NoCandidates;
+
+                if (!SessionMarkScanner.TryResolve(item, out ItemMarkerBase marker, candidates))
                 {
                     // The instance may still be on its way into the index (a rebuild, a rejoin, a lagging native spawn). Keep
                     // the entry for a bounded number of retries within this run; the queue is cleared by every nonce rotation,
                     // rollback, new run, sharing disable and -R, so nothing old can be resurrected.
+                    resolveTicks += Stopwatch.GetTimestamp() - entryStart;
                     if (Pending.Defer(item, true, false, 0))
                         deferred++;
                     else
@@ -1063,6 +1166,8 @@ internal static class SessionMarkRuntime
                     continue;
                 }
 
+                long resolvedAt = Stopwatch.GetTimestamp();
+                resolveTicks += resolvedAt - entryStart;
                 if (!IsMarkableHere(marker))
                 {
                     // The same rule as a local scan: a facility this machine reports as used up or defunct is not lit, and the
@@ -1072,10 +1177,12 @@ internal static class SessionMarkRuntime
                     unmarkable++;
                     Pending.Remove(item.Id);
                     Store.Remove(item.Id);
+                    resolveTicks += Stopwatch.GetTimestamp() - resolvedAt;
                     continue;
                 }
 
                 Highlight(marker, item, IsOtherZoneFacility(marker, item));
+                highlightTicks += Stopwatch.GetTimestamp() - resolvedAt;
                 applied++;
                 if (isPickupReplicator)
                     pickupApplied++;
@@ -1092,6 +1199,10 @@ internal static class SessionMarkRuntime
             }
         }
 
+        long endedAt = Stopwatch.GetTimestamp();
+        ReportReceiveTiming(batch.Items.Count, applied, unresolved, duplicate, unmarkable, deferred,
+            resolveTicks * 1000.0 / Stopwatch.Frequency, highlightTicks * 1000.0 / Stopwatch.Frequency,
+            ElapsedMilliseconds(startedAt, endedAt));
         if (_receiveReceipts++ < 8)
             Logs.LogInfo($"[NB] receive: entries={batch.Items.Count} applied={applied} unresolved={unresolved} "
                 + $"duplicate={duplicate} unmarkable={unmarkable} items={itemMarkers} facilities={facilityMarkers} "
@@ -1448,6 +1559,8 @@ internal static class SessionMarkRuntime
         _shareReceipts = 0;
         _receiveReceipts = 0;
         _deferReceipts = 0;
+        _localTimingReceipts = 0;
+        _receiveTimingReceipts = 0;
         // A new run is a new player placement: nothing of the previous one may answer for the next.
         _localView.Forget();
         Dispatch.DropPending();

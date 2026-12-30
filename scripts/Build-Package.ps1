@@ -27,7 +27,9 @@ foreach ($file in Get-ChildItem $stage -File -Recurse) {
     $rel = $file.FullName.Substring($stage.Length + 1).Replace('\', '/')
     if ($rel -notmatch $allowed) { throw "Unexpected package member: $rel" }
     if ($file.Extension -in '.md', '.json') {
-        if ((Get-Content $file.FullName -Raw) -match '[A-Za-z]:\\|PI_SCRATCH_DIR|AppData[\\/]') { throw 'Private absolute path in package text' }
+        $packageText = (Get-Content $file.FullName -Raw).Replace('%USERPROFILE%/AppData/LocalLow/GTFO_HawCore/ItemMarkerProMax.cfg', '<HAWCORE_GLOBAL_CONFIG>')
+        $bs = [string][char]92
+        if ($packageText -match ('[A-Za-z]:' + $bs + '|PI_SCRATCH_DIR|AppData[' + $bs + '/]')) { throw 'Private absolute path in package text' }
     }
 }
 
@@ -70,7 +72,7 @@ foreach ($member in $members) {
     if ((Get-FileHash $member.FullName -Algorithm SHA256).Hash -ne $stagedHashes[$rel]) { throw "ZIP member hash mismatch: $rel" }
 }
 $m = Get-Content (Join-Path $check 'manifest.json') -Raw | ConvertFrom-Json
-if ($m.name -ne 'ItemMarkerProMax' -or $m.version_number -ne $packageVersion -or @($m.dependencies).Count -ne 2 -or $m.dependencies[0] -ne 'BepInEx-BepInExPack_GTFO-3.2.4' -or $m.dependencies[1] -ne 'HawChow-HawCore-1.1.0') { throw 'Readback manifest mismatch' }
+if ($m.name -ne 'ItemMarkerProMax' -or $m.version_number -ne $packageVersion -or @($m.dependencies).Count -ne 2 -or $m.dependencies[0] -ne 'BepInEx-BepInExPack_GTFO-3.2.4' -or $m.dependencies[1] -ne 'HawChow-HawCore-1.3.28') { throw 'Readback manifest mismatch' }
 if ((Get-FileHash (Join-Path $check 'manifest.json') -Algorithm SHA256).Hash -ne (Get-FileHash (Join-Path $packageFiles 'manifest.json') -Algorithm SHA256).Hash) { throw 'ZIP manifest differs from Thunderstore manifest' }
 
 "PACKAGE=$OutputFile"

@@ -6,6 +6,7 @@ using Il2CppInterop.Runtime;
 using Il2CppInterop.Runtime.Injection;
 using LevelGeneration;
 using System.Collections;
+using System.Diagnostics;
 using Hikaria.ItemMarker.Framework;
 using UnityEngine;
 
@@ -122,7 +123,10 @@ namespace Hikaria.ItemMarker.Managers
     internal static int ClearSessionHighlights()
     {
         if (_sessionHighlighted.Count == 0)
+        {
+            ResetSessionShows();
             return 0;
+        }
 
         var markers = new List<ItemMarkerBase>(_sessionHighlighted);
         _sessionHighlighted.Clear();
@@ -145,6 +149,7 @@ namespace Hikaria.ItemMarker.Managers
         // Every highlight is gone, so nothing of the session layer survives the reset - the set was cleared above, and this
         // pass ends with the same answer even for a marker whose handle died before it could unregister itself.
 
+        ResetSessionShows();
         return markers.Count;
     }
 
@@ -180,6 +185,101 @@ namespace Hikaria.ItemMarker.Managers
         }
 
         _sessionIteration.Clear();
+    }
+
+    private const int SessionShowLogLines = 6;
+    private static readonly NbShowPacer _sessionShowPacer = new();
+    private static readonly Dictionary<int, ItemMarkerBase> _sessionShowMarkers = new();
+    private static readonly SessionShowSink _sessionShowSink = new();
+    private static int _sessionShowDeferred;
+    private static int _sessionShowBurstLines;
+    private static long _sessionShowLastAt;
+
+    /// <summary>Asks whether the NB-only hidden->visible Show of one marker may run now (within this frame's budget) or
+    /// must wait for <see cref="PumpSessionShows"/>; a marker already waiting stays queued once.</summary>
+    internal static bool RequestSessionShow(ItemMarkerBase marker, int key)
+    {
+        if (_sessionShowPacer.Request(Time.frameCount, key))
+            return true;
+
+        _sessionShowMarkers[key] = marker;
+        _sessionShowDeferred = _sessionShowPacer.Pending;
+        return false;
+    }
+
+    /// <summary>Drops one queued Show (hide, clear, reset, destroy); no-op when it was not waiting.</summary>
+    internal static void CancelSessionShow(int key)
+    {
+        _sessionShowMarkers.Remove(key);
+        _sessionShowPacer.Cancel(key);
+        _sessionShowDeferred = _sessionShowPacer.Pending;
+        if (_sessionShowDeferred == 0)
+            ResetSessionShowLogState();
+    }
+
+    /// <summary>Drains queued NB-only Shows within this frame's budget, once per frame from the host; each release
+    /// re-validates in ItemMarkerBase.ReleaseSessionShow. Idle frames cost one field read; a burst logs at most
+    /// SessionShowLogLines lines plus the closing one, and gapMs is the observed frame gap, never attributed as a cause.</summary>
+    internal static void PumpSessionShows(int frame)
+    {
+        if (_sessionShowPacer.Pending == 0)
+            return;
+
+        _sessionShowSink.Lit = 0;
+        long startedAt = Stopwatch.GetTimestamp();
+        _sessionShowPacer.Pump(frame, _sessionShowSink);
+        double elapsedMs = (Stopwatch.GetTimestamp() - startedAt) * 1000.0 / Stopwatch.Frequency;
+        double gapMs = _sessionShowLastAt == 0 ? 0 : (startedAt - _sessionShowLastAt) * 1000.0 / Stopwatch.Frequency;
+        _sessionShowLastAt = startedAt;
+        int remaining = _sessionShowPacer.Pending;
+        if (_sessionShowBurstLines < SessionShowLogLines || remaining == 0)
+        {
+            _sessionShowBurstLines++;
+            Logs.LogInfo($"[NB] show frame={frame} lit={_sessionShowSink.Lit} deferred={_sessionShowDeferred} remaining={remaining} ms={elapsedMs:0.00} gapMs={gapMs:0.0}(observed, not cause)");
+        }
+        if (remaining == 0)
+            ResetSessionShowLogState();
+    }
+
+    /// <summary>Starts the next burst with a fresh log budget; never touches the pacer's same-frame visible budget.</summary>
+    private static void ResetSessionShowLogState()
+    {
+        _sessionShowDeferred = 0;
+        _sessionShowBurstLines = 0;
+        _sessionShowLastAt = 0;
+    }
+
+    /// <summary>Drops every queued Show (clear, rollback, reset) and starts the next burst with a fresh log budget.</summary>
+    private static void ResetSessionShows()
+    {
+        _sessionShowPacer.Reset();
+        _sessionShowMarkers.Clear();
+        ResetSessionShowLogState();
+    }
+
+    private sealed class SessionShowSink : INbShowSink
+    {
+        internal int Lit;
+
+        public bool Release(int key)
+        {
+            if (!_sessionShowMarkers.Remove(key, out ItemMarkerBase marker) || marker == null)
+                return false;
+
+            try
+            {
+                if (!marker.ReleaseSessionShow())
+                    return false;
+            }
+            catch (Exception)
+            {
+                // A dead native handle is skipped; the rest of the queue still drains.
+                return false;
+            }
+
+            Lit++;
+            return true;
+        }
     }
 
     /// <summary>How many markers carry a session mark right now (read-only, for diagnostics).</summary>

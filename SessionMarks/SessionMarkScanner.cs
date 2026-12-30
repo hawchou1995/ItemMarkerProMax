@@ -478,10 +478,12 @@ internal static class SessionMarkScanner
     /// </summary>
     private static AIG_CourseNode PlacementNodeOf(ItemInLevel item, LG_GenericTerminalItem terminalItem, out SessionMarkNodeSource source)
     {
+        // The first source that answers is the proof; only the sources below an unanswered one are read, so the
+        // native terminal, container and area lookups cost nothing when the instance already has its own node.
         AIG_CourseNode own = ItemNode(item);
-        AIG_CourseNode terminal = terminalItem != null ? TerminalNode(terminalItem) : null;
-        AIG_CourseNode container = ContainerNode(item);
-        AIG_CourseNode area = SessionMarkFacilityNode.AreaOf(item);
+        AIG_CourseNode terminal = own == null && terminalItem != null ? TerminalNode(terminalItem) : null;
+        AIG_CourseNode container = own == null && terminal == null ? ContainerNode(item) : null;
+        AIG_CourseNode area = own == null && terminal == null && container == null ? SessionMarkFacilityNode.AreaOf(item) : null;
         source = SessionMarkItemPlacement.Choose(own != null, terminal != null, container != null, area != null);
         switch (source)
         {
@@ -827,6 +829,60 @@ internal static class SessionMarkScanner
         }
 
         return marker != null;
+    }
+
+    /// <summary>
+    /// One candidate list per course node, built once for one applied batch from its one marker snapshot, so a batch of
+    /// received entries probes each marker's node once instead of once per entry. A candidate whose node cannot be read
+    /// returns null and makes the caller use the full snapshot - a conservative fallback never drops a candidate that
+    /// could have matched. Candidates without a node are left out: an entry carrying a node needs the same node
+    /// (<see cref="SessionMarkMatch.Accepts"/>), and an entry without one still uses the original full snapshot.
+    /// </summary>
+    internal static Dictionary<int, List<ItemMarkerBase>> BuildNodeBuckets(List<ItemMarkerBase> markers)
+    {
+        var buckets = new Dictionary<int, List<ItemMarkerBase>>();
+        for (int index = 0; index < markers.Count; index++)
+        {
+            ItemMarkerBase candidate = markers[index];
+            if (candidate == null)
+                continue;
+
+            try
+            {
+                AIG_CourseNode node;
+                if (candidate.SessionMarkItemSource != null)
+                {
+                    ItemInLevel item = candidate.SessionMarkItemSource;
+                    if (item == null)
+                        continue;
+
+                    node = PlacementNodeOf(item, TerminalItemOf(candidate));
+                }
+                else
+                {
+                    node = candidate.CourseNode;
+                    if (node == null)
+                        node = SessionMarkFacilityNode.AreaOf(candidate);
+                }
+
+                if (node == null || node.NodeID == 0)
+                    continue;
+
+                if (!buckets.TryGetValue(node.NodeID, out List<ItemMarkerBase> bucket))
+                {
+                    bucket = new List<ItemMarkerBase>();
+                    buckets.Add(node.NodeID, bucket);
+                }
+
+                bucket.Add(candidate);
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+
+        return buckets;
     }
 
     private static bool MatchesItem(ItemMarkerBase candidate, in SessionMarkItem data)

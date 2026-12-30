@@ -1,5 +1,5 @@
 {
-  "port": "ItemMarkerProMax 1.5.4",
+  "port": "ItemMarkerProMax 1.5.5",
   "upstream": {
     "repository": "https://github.com/Mamizu1028/GTFO_ItemMarker.git",
     "commit": "5b147221326d48402a874e2f625c63f6ef15b871",
@@ -236,6 +236,10 @@
     {
       "local": "Framework/SessionMark/SessionMarkAvailability.cs",
       "note": "new: pure item availability rule of the session index - a placed item stays selectable, only a carry item that already holds its payload (byteState > 0) or a finite, displayed count that was seen positive and is now zero is rejected; keeps the 1.5.3 placed-item baseline for unfilled / infinite / non-counted resources"
+    },
+    {
+      "local": "Framework/SessionMark/NbShowPacer.cs",
+      "note": "new: pure managed per-frame budget for the hidden->visible native Show of NB-only markers - at most 4 Show writes per shared frame (the first ones in the frame they are requested, the rest queued and drained a few per frame), a queued key kept once and dropped by Cancel on hide/clear/reset/destroy, and a hard queue bound of 4096 that fails open by lighting the excess at once instead of losing the mark; no Unity type, so the offline suite covers it; linked by the verification project"
     }
   ],
   "files": [
@@ -250,7 +254,7 @@
       "upstream": "Hikaria.ItemMarker/Handlers/ItemMarkerBase.cs",
       "local": "Handlers/ItemMarkerBase.cs",
       "upstreamSha256": "3049A55B58FA8715F4140AA477D419EB68E3C156283C4D8088C3F692028663EF",
-      "localSha256": "96CAACA25026217AA6D98216ED76426E405FE159219D7BB0703E6E3A04D4C2DD",
+      "localSha256": "FC87E3CCA2D226A7D05151869E18A35F4F7478B5B3A215818845933FC6C2DEAD",
       "adaptation": "ArchivePatch -> HarmonyPatch; TheArchive/Hikaria.Core usings -> Hikaria.ItemMarker.Framework; feature attributes dropped"
     },
     {
@@ -334,7 +338,7 @@
       "upstream": "Hikaria.ItemMarker/Managers/ItemMarkerManager.cs",
       "local": "Managers/ItemMarkerManager.cs",
       "upstreamSha256": "237403B58F5A787252C69A409E56BECEA786A639766342C11C919508BC7C5EF4",
-      "localSha256": "4EDDB9186FB8E3A18FDEEB48735E870F5E1A3DCB49486B37A53CDD0258A7714E",
+      "localSha256": "B79C7507CE5CAE751AB3FB3E3B44E2E0570050A89CCAE63C6996DCFB59E2F362",
       "adaptation": "ArchivePatch -> HarmonyPatch; TheArchive/Hikaria.Core usings -> Hikaria.ItemMarker.Framework; feature attributes dropped"
     },
     {
@@ -355,8 +359,8 @@
       "upstream": "Hikaria.ItemMarker/PluginInfo.cs",
       "local": "PluginInfo.cs",
       "upstreamSha256": "FF743D6715F8698B072E0935B3369F9C576E7C1139778A6A295C149B328C20B7",
-      "localSha256": "60215E251F8D5C80260FFAB512274F74339FDD1ECD6C4A873DE98DC2C11C6D1F",
-      "adaptation": "rewritten: TheArchive module identity -> BepInEx plugin identity (GUID QingJu.ItemMarkerProMax, VERSION 1.5.4; hard dependency HawChow.HawCore >=1.1.0)"
+      "localSha256": "185E5DD7234249C2D7962DFFDFD1BC6FC631C643BA6ABAC9DF0ADC28ED60838D",
+      "adaptation": "rewritten: TheArchive module identity -> BepInEx plugin identity (GUID QingJu.ItemMarkerProMax, VERSION 1.5.5; hard dependency HawChow.HawCore >=1.1.0)"
     }
   ],
   "patchTargets": {
