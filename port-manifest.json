@@ -254,7 +254,7 @@
       "upstream": "Hikaria.ItemMarker/Handlers/ItemMarkerBase.cs",
       "local": "Handlers/ItemMarkerBase.cs",
       "upstreamSha256": "3049A55B58FA8715F4140AA477D419EB68E3C156283C4D8088C3F692028663EF",
-      "localSha256": "FC87E3CCA2D226A7D05151869E18A35F4F7478B5B3A215818845933FC6C2DEAD",
+      "localSha256": "B871BE65D05CFA92F36A9215F189D98751D1A6246D3E74B51FAF103978D4C93B",
       "adaptation": "ArchivePatch -> HarmonyPatch; TheArchive/Hikaria.Core usings -> Hikaria.ItemMarker.Framework; feature attributes dropped"
     },
     {
@@ -338,7 +338,7 @@
       "upstream": "Hikaria.ItemMarker/Managers/ItemMarkerManager.cs",
       "local": "Managers/ItemMarkerManager.cs",
       "upstreamSha256": "237403B58F5A787252C69A409E56BECEA786A639766342C11C919508BC7C5EF4",
-      "localSha256": "B79C7507CE5CAE751AB3FB3E3B44E2E0570050A89CCAE63C6996DCFB59E2F362",
+      "localSha256": "E7AC0759D97348A931B3B663933F838D00F5E7F4497A2AD4209F15DAF4EBF0D2",
       "adaptation": "ArchivePatch -> HarmonyPatch; TheArchive/Hikaria.Core usings -> Hikaria.ItemMarker.Framework; feature attributes dropped"
     },
     {
