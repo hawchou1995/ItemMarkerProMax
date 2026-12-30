@@ -527,6 +527,8 @@ public sealed class SessionMarkStore
         return _items.Remove(id);
     }
 
+    internal bool IsReceived(ulong id) => id != 0 && _received.Contains(id);
+
     internal bool ReceivedAtCapture(int buffer, ulong id)
         => _receivedAtCapture.TryGetValue(buffer, out var ids) && ids.Contains(id);
 

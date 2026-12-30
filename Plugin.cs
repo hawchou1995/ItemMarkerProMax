@@ -215,7 +215,9 @@ public sealed class Plugin : BasePlugin
         AddComponent<ItemStateProbe>();
         Log.LogInfo("diagnostic item-state probe active (local build only)");
 #endif
+        Logs.LogInfo("[DIAG] startup: harmony patchall begin");
         new Harmony(PluginInfo.GUID).PatchAll(typeof(Plugin).Assembly);
+        Logs.LogInfo("[DIAG] startup: harmony patchall done");
 
         MarkerFeature.Init();
         FeatureDriver.Attach(MarkerFeature);
@@ -257,10 +259,12 @@ public sealed class Plugin : BasePlugin
         };
         PrepareConfigHotReload();
 
-        // Build marker, so the log alone says which build is loaded: this one carries the sprite-pivot bottom-anchor fix and
-        // the optional [诊断] 放置诊断 block.
-        Logs.LogInfo("[DIAG] build: marker-side bottom anchor + placement diagnostics");
+        // Build marker, so the log alone says which build is loaded: this rc2 candidate drops the duplicate base
+        // OnCustomDataUpdated hooks that overflowed the startup stack; it still carries the sprite-pivot bottom-anchor
+        // fix and the optional [诊断] 放置诊断 block.
+        Logs.LogInfo("[DIAG] build: 1.5.4-rc2 stack-safe custom-data hooks + marker-side bottom anchor + placement diagnostics");
         Logs.LogInfo($"{PluginInfo.NAME} {PluginInfo.VERSION} loaded");
+        Logs.LogInfo("[DIAG] startup: init complete");
     }
 
     /// <summary>

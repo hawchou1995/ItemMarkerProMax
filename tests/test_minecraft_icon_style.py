@@ -26,7 +26,7 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parents[1]
 DESIGN_SPEC = ROOT / "scripts" / "icon-designs.json"
 DEFINITIONS = ROOT / "Settings" / "ItemInLevelMarkerDefinitions.json"
-PACKAGE_SCRIPT = ROOT / "scripts" / "Build-Package.ps1"
+PACKAGE_DEFINITIONS = ROOT / "Thunderstore" / "BepInEx" / "plugins" / "ItemMarkerProMax" / "Settings" / "ItemInLevelMarkerDefinitions.json"
 ICON_DIR = ROOT / "Assets" / "icons" / "Minecraft"
 REPORTS = ROOT / "reports" / "icon-themes"
 RECONCILIATION = REPORTS / "FINAL-43-ICON-RECONCILIATION-20261029.json"
@@ -126,10 +126,9 @@ class MinecraftIconStyle(unittest.TestCase):
     # ------------------------------------------------------------- definitions
     def test_definition_mapping(self) -> None:
         self.assertEqual(len(self.definitions), 66, "66 resource definitions")
-        package_script = PACKAGE_SCRIPT.read_text(encoding="utf-8-sig")
-        self.assertIn("Copy-Item (Join-Path $root 'Settings') $pluginStage -Recurse", package_script,
-                      "package script stages canonical Settings without a checked-in BepInEx output mirror")
-        self.assertNotEqual(self.definitions["164"]["CustomIconFileName"], self.definitions["166"]["CustomIconFileName"], "MWP and PortalKey use independent sprites")
+        package_definitions = json.loads(PACKAGE_DEFINITIONS.read_text(encoding="utf-8-sig"))
+        self.assertEqual(package_definitions, self.definitions, "Thunderstore package defaults mirror canonical settings")
+        self.assertNotEqual(package_definitions["164"]["CustomIconFileName"], package_definitions["166"]["CustomIconFileName"], "MWP and PortalKey use independent sprites")
         shared_files: dict[str, list[int]] = {}
         for key, definition in self.definitions.items():
             item_id = int(definition.get("ItemID", key))

@@ -41,5 +41,7 @@
     <Compile Include="..\Framework\SessionMark\SessionMarkTransportBudget.cs" Link="Framework\SessionMark\SessionMarkTransportBudget.cs" />
     <Compile Include="..\Framework\SessionMark\SessionMarkFrameGate.cs" Link="Framework\SessionMark\SessionMarkFrameGate.cs" />
     <Compile Include="..\Framework\SessionMark\SessionMarkPublishLedger.cs" Link="Framework\SessionMark\SessionMarkPublishLedger.cs" />
+    <Compile Include="..\Framework\SessionMark\SessionMarkIndexPolicy.cs" Link="Framework\SessionMark\SessionMarkIndexPolicy.cs" />
+    <Compile Include="..\Framework\SessionMark\SessionMarkCommandPolicy.cs" Link="Framework\SessionMark\SessionMarkCommandPolicy.cs" />
   </ItemGroup>
 </Project>

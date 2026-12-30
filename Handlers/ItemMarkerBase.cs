@@ -82,7 +82,14 @@ public abstract class ItemMarkerBase : MonoBehaviour
         if (m_terminalItem != null)
             ItemMarkerManager.RegisterTerminalItemMarker(m_terminalItem.GetInstanceID(), this);
         ItemMarkerManager.RegisterItemMarker(this);
+        if (m_sessionHost == null && comp != null)
+            m_sessionHost = comp;
+        SessionMarkIndex.OnMarkerRegistered(this, comp);
     }
+
+    /// <summary>The native component that hosted this marker; the index reads it for seeding existing markers.</summary>
+    [HideFromIl2Cpp]
+    internal Component SessionMarkHost => m_sessionHost;
 
     [HideFromIl2Cpp]
     public virtual bool OnPlayerPing()
@@ -643,6 +650,7 @@ public abstract class ItemMarkerBase : MonoBehaviour
         if (m_terminalItem != null)
             ItemMarkerManager.UnregisterTerminalItemMarker(m_terminalItem.GetInstanceID(), this);
         ItemMarkerManager.UnregisterItemMarker(this);
+        SessionMarkIndex.OnMarkerDestroyed(this);
     }
 
     protected virtual void FixedUpdate()
@@ -1216,6 +1224,9 @@ public abstract class ItemMarkerBase : MonoBehaviour
     protected bool m_markerShowPin = false;
 
     protected LG_GenericTerminalItem m_terminalItem;
+
+    // The native component this marker was set up for; seeding the session index from already-registered markers reads it.
+    private Component m_sessionHost;
 
     protected NavMarker m_marker;
     protected float m_updateTimer = 0f;

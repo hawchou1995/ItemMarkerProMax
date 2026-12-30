@@ -31,13 +31,13 @@
 ## 依赖
 
 - 必需：**BepInExPack_GTFO 3.2.4**。
-- **硬依赖：HawCore ≥ 1.1.0**（Thunderstore 包 `HawChow-HawCore-1.1.8`，GUID `HawChow.HawCore`）。会话标记共享用到的 Steam 大厅能力发现、逐队友握手、逐条收发与门控都在 `HawCore.dll` 中；缺少 HawCore 时 BepInEx 会拒绝加载本插件。HawCore 是包依赖，不随本包分发第二份 `HawCore.dll`。
+- **硬依赖：HawCore ≥ 1.1.0**（Thunderstore 包 `HawChow-HawCore-1.1.0`，GUID `HawChow.HawCore`）。会话标记共享用到的 Steam 大厅能力发现、逐队友握手、逐条收发与门控都在 `HawCore.dll` 中；缺少 HawCore 时 BepInEx 会拒绝加载本插件。HawCore 是包依赖，不随本包分发第二份 `HawCore.dll`。
 - 不需要 TheArchive、Hikaria.Core、DropItem 或 GTFO-API。
 
 ## 安装
 
 1. 通过 mod manager 安装；也可以把压缩包中的 `BepInEx/plugins/ItemMarkerProMax/` 解压到 GTFO 游戏目录。
-2. 确认已安装 BepInExPack_GTFO 3.2.4（以及硬依赖 `HawChow-HawCore-1.1.8`），然后启动游戏一次，让 BepInEx 生成配置文件。
+2. 确认已安装 BepInExPack_GTFO 3.2.4（以及硬依赖 `HawChow-HawCore-1.1.0`），然后启动游戏一次，让 BepInEx 生成配置文件。
 3. 图标位于 `BepInEx/plugins/ItemMarkerProMax/Assets/icons/`。手动更新时保留完整插件文件夹，让 DLL 与 `Assets`、`Settings` 相邻；不要把 DLL 单独放到 `plugins` 根目录。
 
 ## 配置

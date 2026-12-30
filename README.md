@@ -1,21 +1,30 @@
 # ItemMarkerProMax
 
-为 GTFO 中已发现的物品和关卡设施显示导航标记的 BepInEx IL2CPP 插件。当前版本 **1.5.3**，基于上游 **Hikaria ItemMarker 1.1.0** 移植并独立维护。
+为 GTFO 中已发现的物品和关卡设施显示导航标记的 BepInEx IL2CPP 插件。当前版本 **1.5.4**，基于上游 **Hikaria ItemMarker 1.1.0** 移植并独立维护。
 
 - Thunderstore：`HawChow-ItemMarkerProMax`
+- 反馈渠道：[qingju.me](https://qingju.me) ｜ 开黑语音频道：[小黑盒语音](https://chat.xiaoheihe.cn/in1wpsjd)
 - 上游项目：[Mamizu1028/GTFO_ItemMarker](https://github.com/Mamizu1028/GTFO_ItemMarker)（作者 Hikaria / Mamizu1028，上游版本 1.1.0，移植基准提交 `5b147221326d48402a874e2f625c63f6ef15b871`）
-- 前置核心：[HawCore](https://github.com/hawchou1995/HawCore)（Thunderstore 包 `HawChow-HawCore-1.1.8`，GUID `HawChow.HawCore`）
+- 前置核心：[HawCore](https://github.com/hawchou1995/HawCore)（Thunderstore 包 `HawChow-HawCore-1.1.0`，GUID `HawChow.HawCore`）
+
+## 1.5.4 更新要点
+
+- 进关加载和会话标记不再做全场景对象查找：物品、8 类设施、容器与区域改由原生生命周期事件维护索引，并在加载、回档、重连时按帧内时间预算从原生复制列表、已知容器和原生区域列表补漏。
+- 修复加载阶段栈溢出风险：移除 `ItemInLevel.OnCustomDataUpdated` 基类与 3 个派生拾取物上重复新增的 Harmony 挂接，以及指向与 `ItemInLevel.OnCustomDataUpdated` 共享空桩的 `ItemReplicationManager.OnItemDeSpawn` 挂接及其无调用的索引方法；自定义数据更新继续由原有的 3 个派生补丁转发，经现有回调与索引实时可用性读取只处理一次。
+- NB 会话标记的本地显示、队友收发、跨区/跨维度、开箱、终端与聊天命令、回档恢复与线协议保持不变；无法立即匹配的条目改为有界重解析，不会因为索引尚未就绪而丢掉。
+- 每关输出一行 `[NB] index:` 诊断（来源计数、注册存量、累计耗时、单帧峰值、未就绪或错误），不写物品名或玩家信息；启动日志新增 `[DIAG] startup: harmony patchall begin/done` 与 `init complete` 打点。
+- 完整变更见 [Thunderstore/CHANGELOG.md](Thunderstore/CHANGELOG.md)。
 
 ## 功能概览
 
 - 为已发现的资源包、消耗品、任务物品、钥匙卡以及终端、反应堆、舱门控制器、发电机、HSU、HSU 激活器、安全门、消毒站等关卡设施显示导航标记。
 - 内置 `Helldivers2V2`（默认）、`Helldivers2`、`Minecraft` 三套 256×256 图标组，各 43 张设计图覆盖 66 条物品定义；保留上游 9 张根目录图标供原生图标模式使用。
 - 支持在关卡内随时开关物品标记；关闭后隐藏标记，重新开启时按当前发现状态显示。
-- 支持会话标记共享：通过 HawCore 的大厅能力发现、Steam 握手与门控收发标记。双方版本需支持对应条目，共享不传输图片，接收方使用自己配置的图标组。
+- 支持会话标记共享（`NB` / `/NB`）：通过 HawCore 的大厅能力发现、Steam 握手与门控收发标记。双方版本需支持对应条目，共享不传输图片，接收方使用自己配置的图标组。
 
 ## 安装与依赖
 
-- 依赖 `BepInEx-BepInExPack_GTFO-3.2.4` 与 `HawChow-HawCore-1.1.8`（硬依赖，缺少 HawCore 时 BepInEx 拒绝加载本模组）。包内不附带第二份 `HawCore.dll`。
+- 依赖 `BepInEx-BepInExPack_GTFO-3.2.4` 与 `HawChow-HawCore-1.1.0`（硬依赖，缺少 HawCore 时 BepInEx 拒绝加载本模组）。包内不附带第二份 `HawCore.dll`。
 - 安装包内 `BepInEx/plugins/ItemMarkerProMax/ItemMarkerProMax.dll` 与随附 `Assets`、`Settings` 到游戏对应目录即可。
 - 配置保存在 HawCore 全局模组配置中（`%USERPROFILE%/AppData/LocalLow/GTFO_HawCore/ItemMarkerProMax.cfg`），所有游戏档位共用一份；旧版 `BepInEx/config/QingJu.ItemMarkerProMax.cfg` 只读，不会被改写。
 
@@ -49,7 +58,7 @@ dotnet build .\ItemMarkerProMax.csproj -c Release -p:GTFO_DIR=<你的 GTFO 目�
 .\scripts\Verify.ps1 -GameDir <你的 GTFO 目录>
 ```
 
-`Verify.ps1` 会依次执行 Minecraft 图标风格 Python 单元测试、Release 构建、`tests/ItemMarkerProMax.Tests.csproj` 自动化断言、包身份与图标哈希核对。也可以单独运行 C# 测试：
+`Verify.ps1` 会依次执行 Minecraft 图标风格 Python 单元测试、Release 构建、`tests/ItemMarkerProMax.Tests.csproj` 自动化断言、包身份与图标哈希核对，并调用 `scripts/Verify-NativeAlias.ps1` 核对原生目标别名。也可以单独运行 C# 测试：
 
 ```powershell
 dotnet run --project .\tests\ItemMarkerProMax.Tests.csproj -c Release -p:GTFO_DIR=<你的 GTFO 目录> -- .
@@ -60,7 +69,7 @@ dotnet run --project .\tests\ItemMarkerProMax.Tests.csproj -c Release -p:GTFO_DI
 ## 目录结构
 
 - `Features/`、`Handlers/`、`Managers/`：上游移植的功能、标记实现与图标管理。
-- `Framework/`、`SessionMarks/`：BepInEx 宿主适配、图标组选择与热重载策略、会话标记共享逻辑。
+- `Framework/`、`SessionMarks/`：BepInEx 宿主适配、图标组选择与热重载策略、会话标记共享与原生生命周期索引。
 - `Localization/`：随程序集嵌入的本地化 JSON（保留上游字节）。
 - `Assets/icons/`、`Settings/`：内置图标组与 66 条物品定义。
 - `Thunderstore/`：包清单、说明文档、更新日志与列表图标。

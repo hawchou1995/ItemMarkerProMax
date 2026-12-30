@@ -881,7 +881,7 @@ Check(pluginHostSourceForMarkers.Contains("IsSetting(args.ChangedSetting.Definit
 var markerFeatureSourceForMarkers = Source("Features/ItemMarker.cs");
 Check(markerFeatureSourceForMarkers.Contains("internal static void RequestMarkerVisualMultipliers(float opacityMultiplier, float iconScaleMultiplier)", StringComparison.Ordinal) && markerFeatureSourceForMarkers.Contains("internal static void ProcessPendingMarkerVisualMultipliers()", StringComparison.Ordinal), "the feature queues and drains the appearance multipliers");
 int visualDrainStart = markerFeatureSourceForMarkers.IndexOf("internal static void ProcessPendingMarkerVisualMultipliers()", StringComparison.Ordinal);
-int visualDrainEnd = markerFeatureSourceForMarkers.IndexOf("public override void OnGameStateChanged", StringComparison.Ordinal);
+int visualDrainEnd = markerFeatureSourceForMarkers.IndexOf("public override void OnGameDataInitialized", visualDrainStart);
 var visualDrainBody = visualDrainStart >= 0 && visualDrainEnd > visualDrainStart ? markerFeatureSourceForMarkers.Substring(visualDrainStart, visualDrainEnd - visualDrainStart) : string.Empty;
 Check(visualDrainBody.Contains("MarkerVisualPendingState.TryTake(", StringComparison.Ordinal) && visualDrainBody.Contains("MarkerVisualPolicy.Configure(", StringComparison.Ordinal) && visualDrainBody.Contains("ItemMarkerManager.ApplyMarkerVisualMultipliers()", StringComparison.Ordinal), "the drain takes the pending pair, stores it and re-applies it to the placed markers");
 Check(!visualDrainBody.Contains("lock (", StringComparison.Ordinal), "the drain holds no lock while doing the Unity work");
@@ -1713,7 +1713,13 @@ Check(markerBaseDiagnosticSource.Contains("if (!MarkerPlacementDiagnostics.Enabl
 Check(markerBaseDiagnosticSource.Contains("ReportPlacement(holderScale);", StringComparison.Ordinal) && Regex.Matches(markerBaseDiagnosticSource, @"ReportPlacement\(holderScale\);").Count == 1, "the placement line is written from the single existing holder-scale write path, not from a new per-frame hook");
 Check(markerBaseDiagnosticSource.Contains("m_iconAnchorDrawMode", StringComparison.Ordinal) && markerBaseDiagnosticSource.Contains("m_iconAnchorKind", StringComparison.Ordinal) && markerBaseDiagnosticSource.Contains("m_iconAnchorLocalY", StringComparison.Ordinal) && markerBaseDiagnosticSource.Contains("m_iconAnchorWorldY", StringComparison.Ordinal), "the diagnostic reports the applied anchor - decision, draw mode, local offset and world offset - instead of recomputing one from the sprite");
 Check(pluginHostSource.Contains("bool placementDefault = false;", StringComparison.Ordinal) && pluginHostSource.Contains("ModuleConfig.Bind(SectionDiagnostics, KeyMarkerPlacement, placementDefault, markerPlacementDescription)", StringComparison.Ordinal) && pluginHostSource.Contains("MarkerPlacementDiagnostics.Configure(markerPlacementSetting.Value);", StringComparison.Ordinal), "the diagnostic has its own [诊断] 放置诊断 switch, created with default false");
-Check(pluginHostSource.Contains("[DIAG] build: marker-side bottom anchor + placement diagnostics", StringComparison.Ordinal), "the startup banner names this build, so the log alone says which build is installed");
+int patchAllIndex = pluginHostSource.IndexOf("new Harmony(PluginInfo.GUID).PatchAll(typeof(Plugin).Assembly);", StringComparison.Ordinal);
+int patchBeginIndex = pluginHostSource.IndexOf("[DIAG] startup: harmony patchall begin", StringComparison.Ordinal);
+int patchDoneIndex = pluginHostSource.IndexOf("[DIAG] startup: harmony patchall done", StringComparison.Ordinal);
+Check(pluginHostSource.Contains("[DIAG] build: 1.5.4-rc2 stack-safe custom-data hooks + marker-side bottom anchor + placement diagnostics", StringComparison.Ordinal)
+    && patchBeginIndex > 0 && patchAllIndex > patchBeginIndex && patchDoneIndex > patchAllIndex
+    && pluginHostSource.IndexOf("[DIAG] startup: init complete", StringComparison.Ordinal) > patchDoneIndex,
+    "the startup banner names this rc2 build, the log brackets Harmony PatchAll, and initialization completion is recorded so a startup failure can be placed");
 Check(itemMarkerSource.Contains("ApplyIconAnchor(renderer, hasCustomSprite, hasAnchor, anchor);", StringComparison.Ordinal) && itemMarkerSource.Contains("(int)renderer.drawMode", StringComparison.Ordinal), "the icon bind path applies the anchor once per renderer and reads its draw mode");
 Check(itemMarkerSource.Contains("new Vector3(position.x, baseline + localOffset, position.z)", StringComparison.Ordinal) && itemMarkerSource.Contains("m_iconLocalYBaselines[nodeId] = baseline;", StringComparison.Ordinal), "the node is written as baseline + offset (absolute, y only) from a snapshot taken before the first write");
 Check(!Regex.IsMatch(itemMarkerSource, @"\.localScale\s*="), "the icon bind path never writes a localScale (only the anchor offset on y is written)");
@@ -2051,7 +2057,9 @@ using var pe = new PEReader(stream);
 var metadata = pe.GetMetadataReader();
 var identity = metadata.GetAssemblyDefinition();
 Check(metadata.GetString(identity.Name) == "ItemMarkerProMax", "assembly name");
-Check(FileVersionInfo.GetVersionInfo(dllPath).FileVersion == "1.5.3.0", "assembly file version is 1.5.3.0");
+Match auditProjectVersion = Regex.Match(Source("ItemMarkerProMax.csproj"), @"<Version>([^<]+)</Version>");
+string expectedBuildVersion = auditProjectVersion.Success ? auditProjectVersion.Groups[1].Value : string.Empty;
+Check(expectedBuildVersion.Length > 0 && FileVersionInfo.GetVersionInfo(dllPath).FileVersion == expectedBuildVersion + ".0", "assembly file version matches the project version (" + expectedBuildVersion + ".0)");
 
 var referenceNames = metadata.AssemblyReferences.Select(handle => metadata.GetString(metadata.GetAssemblyReference(handle).Name)).OrderBy(n => n, StringComparer.Ordinal).ToList();
 Console.WriteLine("ASSEMBLY_REFERENCES=" + string.Join(",", referenceNames));
@@ -2079,15 +2087,15 @@ foreach (var entry in localization)
 // --------------------------------------------------------------- package manifest
 var packageManifest = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "Thunderstore", "manifest.json")));
 var packageRoot = packageManifest.RootElement;
-Check(packageRoot.GetProperty("version_number").GetString() == "1.5.3", "package version 1.5.3");
+Check(packageRoot.GetProperty("version_number").GetString() == expectedBuildVersion, "package version matches the project version (" + expectedBuildVersion + ")");
 Check(packageRoot.GetProperty("name").GetString() == "ItemMarkerProMax", "package name");
 var dependencies = packageRoot.GetProperty("dependencies").EnumerateArray().Select(d => d.GetString()).ToList();
-Check(dependencies.Count == 2 && dependencies[0] == "BepInEx-BepInExPack_GTFO-3.2.4" && dependencies[1] == "HawChow-HawCore-1.1.8", "package depends on BepInExPack_GTFO 3.2.4 and hard-depends on HawChow-HawCore 1.1.8");
+Check(dependencies.Count == 2 && dependencies[0] == "BepInEx-BepInExPack_GTFO-3.2.4" && dependencies[1] == "HawChow-HawCore-1.1.0", "package depends on BepInExPack_GTFO 3.2.4 and hard-depends on HawChow-HawCore 1.1.0");
 // Hard dependency: the BepInDependency attribute (>=1.1.0) and the project reference to HawCore.csproj; the core is a
 // package dependency, never bundled (the package readback in Build-Package.ps1 asserts exactly one DLL).
 Check(pluginHostSource.Contains("[BepInDependency(\"HawChow.HawCore\", \">=1.1.0\")]", StringComparison.Ordinal), "the plugin declares the hard HawChow.HawCore >=1.1.0 dependency");
 var projectSource = Source("ItemMarkerProMax.csproj");
-Check(projectSource.Contains(@"<ProjectReference Include=""..\HawCore\HawCore.csproj""", StringComparison.Ordinal) && projectSource.Contains("<Version>1.5.3</Version>", StringComparison.Ordinal), "the project references HawCore.csproj (not a copy of its DLL) and targets 1.5.3");
+Check(projectSource.Contains(@"<ProjectReference Include=""..\HawCore\HawCore.csproj""", StringComparison.Ordinal) && projectSource.Contains("<Version>" + expectedBuildVersion + "</Version>", StringComparison.Ordinal), "the project references HawCore.csproj (not a copy of its DLL) and targets " + expectedBuildVersion);
 Check(pluginHostSource.Contains("HawModule hawModule = HawSettings.Register(", StringComparison.Ordinal) && pluginHostSource.Contains("ModuleConfig = hawModule.Config;", StringComparison.Ordinal) && !Regex.IsMatch(pluginHostSource, @"(?<![A-Za-z0-9_])base\.Config"), "the plugin registers the HawCore module and binds settings on the module's global config (never base.Config)");
 Check(pluginHostSource.IndexOf("ModuleConfig = hawModule.Config;", StringComparison.Ordinal) < pluginHostSource.IndexOf("if (!hawModule.Active)", StringComparison.Ordinal), "every setting is bound before the disabled check, so a disabled module keeps an editable global config");
 Check(pluginHostSource.Contains("SectionIcons = IconGroupConfigSource.Section", StringComparison.Ordinal) && pluginHostSource.Contains("SectionMarkers = \"标记\"", StringComparison.Ordinal) && pluginHostSource.Contains("KeyOpacityMultiplier = \"透明度倍率\"", StringComparison.Ordinal) && pluginHostSource.Contains("KeyIconScaleMultiplier = \"图标缩放倍率\"", StringComparison.Ordinal) && pluginHostSource.Contains("SectionDiagnostics = \"诊断\"", StringComparison.Ordinal) && pluginHostSource.Contains("KeyMarkerPlacement = \"放置诊断\"", StringComparison.Ordinal), "all sections and keys are simplified-Chinese");
@@ -2643,7 +2651,7 @@ Match terminalEntry = Regex.Match(runtimeSource, @"internal static bool TryHandl
 Check(terminalEntry.Success && terminalEntry.Value.Contains("try", StringComparison.Ordinal) && terminalEntry.Value.Contains("catch (Exception exception)", StringComparison.Ordinal) && terminalEntry.Value.Contains("return true;", StringComparison.Ordinal), "the terminal entry guards its whole body and still consumes the line");
 Check(!Regex.IsMatch(terminalEntry.Value, @"catch \(Exception exception\)\s*\{\s*return false;"), "a failing command never re-enters the game's own interpreter");
 Check(Regex.IsMatch(runtimeSource, @"finally\s*\{\s*_busy = false;\s*\}"), "a command that threw still releases the one-command lock, so the next PING is served normally");
-Check(Source("Handlers/Markers/ItemInLevel_Marker.cs").Contains("internal override bool SessionMarkEligible => IsPlacedInLevel;", StringComparison.Ordinal), "an item that was already taken (no longer placed in the level) is never a session target");
+Check(Source("Handlers/Markers/ItemInLevel_Marker.cs").Contains("internal override bool SessionMarkEligible => IsPlacedInLevel", StringComparison.Ordinal), "an item that was already taken (no longer placed in the level) is never a session target");
 
 // --- NB: a container slot is the level's own serialized slot, never a child-list position
 Check(SessionMarkContainerSlot.Encode(0, 0) == 0, "the first slot of the first content kind is ordinal 0");
@@ -3650,7 +3658,7 @@ Check(Regex.Matches(sessionGateBody.Value, @"SessionMarkNode").Count == 0
     "the node chain is walked once per decision, not once per question");
 Check(baseSource.Contains("return SessionMarkEligible && SessionMarkUsable;", StringComparison.Ordinal),
     "the pass re-uses the marker's own may-this-instance-be-marked answers: an item not placed in the level, and a facility that is used up, open or gone, stay dark");
-Check(itemLevelMarkerSource.Contains("internal override bool SessionMarkEligible => IsPlacedInLevel;", StringComparison.Ordinal)
+Check(itemLevelMarkerSource.Contains("internal override bool SessionMarkEligible => IsPlacedInLevel", StringComparison.Ordinal)
     && itemLevelMarkerSource.Contains("internal override bool SessionMarkUsable", StringComparison.Ordinal) == false,
     "the item's eligibility is still placed-in-the-level - a picked-up item is never lit again by the pass");
 Check(Source("Handlers/Markers/LG_WeakDoor_Marker.cs").Contains("return StillBlocks();", StringComparison.Ordinal)
@@ -3680,228 +3688,140 @@ Check(sessionGateBody.Value.Contains("m_markerForceVisibleTimer >= Clock.Time", 
 Check(!Regex.IsMatch(sessionPassBody.Value, @"if \(!IsDiscovered && !m_sessionHighlighted\)[\s\S]{0,80}?ForceUpdate"),
     "the pass leaves every discovered marker and every unmarked marker to its own rule");
 
-// D. the scene walk is bounded per level, and its lifecycle is the level's
-var sceneIndex = new SessionMarkSceneIndex();
-Check(sceneIndex.NeedsSweep(true) && sceneIndex.Sweeps == 0 && sceneIndex.SweptThisLevel == false,
-    "the first command of a level always sweeps, so a command issued before any setup hook ran still finds everything");
-sceneIndex.BeginCommand();
-sceneIndex.NoteSweep(140, 6);
-Check(!sceneIndex.NeedsSweep(true), "a later command of the same live level reuses that one sweep");
-sceneIndex.BeginCommand();
-if (!sceneIndex.NeedsSweep(true))
-    sceneIndex.NoteSkippedSweep();
-Check(sceneIndex.Sweeps == 1 && sceneIndex.SkippedSweeps == 1 && sceneIndex.Commands == 2,
-    "two commands of one level cost one scene walk, not two (" + sceneIndex.Sweeps + "/" + sceneIndex.Commands + ")");
-Check(sceneIndex.InstancesExamined == 140 && sceneIndex.HostsAdded == 6,
-    "the counters the diagnostic prints are the ones the sweep really measured");
-Check(sceneIndex.NeedsSweep(false), "a command issued while the level is still being built always sweeps - that is the window instances appear in");
-sceneIndex.NoteSweep(3, 0);
-Check(sceneIndex.Sweeps == 2, "and that second sweep is counted as its own");
-sceneIndex.Invalidate();
-Check(!sceneIndex.SweptThisLevel && sceneIndex.NeedsSweep(true) && sceneIndex.Sweeps == 0 && sceneIndex.Commands == 0 && sceneIndex.InstancesExamined == 0,
-    "a new level / rollback / rejoin starts over: the next command sweeps and the counters restart");
-Check(Regex.IsMatch(scannerSource, @"internal static void ForgetPerLevelState\(\)[\s\S]*?SceneIndex\.Invalidate\(\);"),
-    "the level lifecycle invalidates that cache, so a reused instance id of the previous level cannot suppress a host");
-Check(scannerSource.Contains("if (!SceneIndex.NeedsCommandSweep(levelLive))", StringComparison.Ordinal)
-    && scannerSource.Contains("SceneIndex.NoteSkippedSweep();", StringComparison.Ordinal)
-    && scannerSource.Contains("SceneIndex.Advance(CreateSweep, finish: true);", StringComparison.Ordinal),
-    "the scanner asks the cache before it walks the scene, and remembers what the walk cost");
-Check(!scannerSource.Contains("HostAll<ItemInLevel, ItemInLevel_Marker>();", StringComparison.Ordinal)
-    && scannerSource.Contains("HostAll<ItemInLevel, ItemInLevel_Marker>(0)) yield return work;", StringComparison.Ordinal),
-    "the unconditional per-command sweep of every instance type is gone");
-Check(Regex.Matches(scannerSource, @"HostAll<[A-Za-z0-9_]+, [A-Za-z0-9_]+>\(\d\)\) yield return work;").Count == 8,
-    "the sweep still covers all eight instance types, each tagged with its timing index");
-Check(scannerSource.Contains("SceneIndex.BeginWarmup();", StringComparison.Ordinal)
-    && scannerSource.Contains("SessionMarkWarmupPacer.ContinueHostSlice(examined, added, Stopwatch.GetTimestamp() - sliceStarted)", StringComparison.Ordinal)
-    && scannerSource.Contains("yield return new SessionMarkSweepSlice(SessionMarkSweepSliceKind.Lookup, typeIndex, 0, 0, lookupTicks);", StringComparison.Ordinal)
-    && scannerSource.Contains("yield return new SessionMarkSweepSlice(SessionMarkSweepSliceKind.Host, typeIndex, examined, added, sliceTicks);", StringComparison.Ordinal),
-    "each warmup slice is tagged as a lookup or a paced host batch, with its own main-thread timing");
-Check(scannerSource.Contains("internal static List<SessionMarkZoneInfo> ReadZones(List<LG_Zone> liveZones)", StringComparison.Ordinal)
-    && scannerSource.Contains("internal static LG_Zone FindZone(IReadOnlyList<LG_Zone> liveZones, int zoneId)", StringComparison.Ordinal)
-    && runtimeSource.Contains("SessionMarkScanner.ReadZones(liveZones)", StringComparison.Ordinal)
-    && runtimeSource.Contains("SessionMarkScanner.FindZone(liveZones, info.ZoneId)", StringComparison.Ordinal)
-    && !runtimeSource.Contains("FindObjectsOfType<LG_Zone>()", StringComparison.Ordinal),
-    "an explicit-zone command reads the live zones once and resolves the chosen zone from that same list (no duplicate scene query)");
+// D. 1.5.4: the material index is maintained by native setup events; the release production path must not query the
+// scene anywhere - not at level entry, not from an NB command and not as a hidden rescan after a checkpoint rollback.
+// Diagnostic-only conditional compilation (ITEMMARKER_DIAG / DEBUG / TRACE) is stripped before the check, so a local
+// probe that still uses FindObjectsOfType stays out of the shipped path without weakening the release rule.
+Regex sceneQueryPattern = new(@"\b(?:FindObjectsOfType|FindObjectOfType|FindObjectsOfTypeAll|FindObjectsByType|FindAnyObjectByType|FindFirstObjectByType|FindObjectsByTypeAll|FindSceneObjects)\b", RegexOptions.Compiled);
+string ReleaseText(string text, bool blankLiterals) => StripConditionalDiagnostics(StripCsCommentsAndLiterals(text, blankLiterals));
 
-// Warmup peak shaving (red on the pre-change build): lookups and host creation are separate slices, host creation is
-// paced by a per-frame time budget, and the completion line carries the low-overhead segmented timings so a real run
-// can tell which phase cost the frame.
-Check(!scannerSource.Contains("HostsPerWarmupFrame", StringComparison.Ordinal)
-    && scannerSource.Contains("SessionMarkWarmupPacer", StringComparison.Ordinal)
-    && scannerSource.Contains("SessionMarkSweepSliceKind.Lookup", StringComparison.Ordinal)
-    && scannerSource.Contains("SessionMarkSweepSliceKind.Host", StringComparison.Ordinal)
-    && scannerSource.Contains("Stopwatch.GetTimestamp()", StringComparison.Ordinal),
-    "warmup splits lookup and host-creation slices and paces host creation instead of a fixed 24-instance batch");
-Check(scannerSource.Contains("SceneIndex.NeedsCommandSweep(levelLive)", StringComparison.Ordinal)
-    && scannerSource.Contains("SceneIndex.BeginWarmup()", StringComparison.Ordinal),
-    "a completed factory warmup sweep is reused by a loading-time command instead of repeating the 8 global lookups");
-Check(runtimeSource.Contains("lookupMs=", StringComparison.Ordinal)
-    && runtimeSource.Contains("lookupMaxMs=", StringComparison.Ordinal)
-    && runtimeSource.Contains("hostMs=", StringComparison.Ordinal)
-    && runtimeSource.Contains("hostMaxMs=", StringComparison.Ordinal)
-    && runtimeSource.Contains("lookupSlow=", StringComparison.Ordinal)
-    && runtimeSource.Contains("hostSlow=", StringComparison.Ordinal),
-    "the single warmup completion line reports low-overhead lookup and host-creation totals, maxima and the slowest type");
+var releaseProduction = new Dictionary<string, string>(StringComparer.Ordinal);
+foreach (string relativeSource in projectSources)
+{
+    if (!relativeSource.EndsWith(".cs", StringComparison.OrdinalIgnoreCase))
+        continue;
+    releaseProduction[relativeSource] = ReleaseText(File.ReadAllText(Path.Combine(root, relativeSource.Replace('/', Path.DirectorySeparatorChar))), blankLiterals: true);
+}
+List<string> releaseSceneQueries = new();
+foreach (var pair in releaseProduction)
+    foreach (Match queryMatch in sceneQueryPattern.Matches(pair.Value))
+        releaseSceneQueries.Add(pair.Key + ":" + queryMatch.Value);
+Check(releaseSceneQueries.Count == 0, "release production path contains no scene query API (FindObjectsOfType family): hits=" + string.Join(",", releaseSceneQueries.Distinct()));
+Check(!sceneQueryPattern.IsMatch(releaseProduction["Managers/ItemMarkerManager.cs"] ?? string.Empty), "the load-time search of ItemMarkerManager no longer queries the scene");
+Check(!sceneQueryPattern.IsMatch(releaseProduction["SessionMarks/SessionMarkScanner.cs"] ?? string.Empty), "the session-mark scanner no longer queries the scene");
+Check(releaseProduction.TryGetValue("Framework/ItemStateProbe.cs", out string releaseProbe) && !sceneQueryPattern.IsMatch(releaseProbe), "a diagnostic-only probe (ITEMMARKER_DIAG) is excluded from the release path check");
+Check(sceneQueryPattern.IsMatch(ReleaseText("#if !DEBUG\nvar q = UnityEngine.Object.FindObjectsOfType<Foo>();\n#endif\n", true)),
+    "control: a scene query on the release branch is still caught");
+Check(!sceneQueryPattern.IsMatch(ReleaseText("#if ITEMMARKER_DIAG\nvar q = UnityEngine.Object.FindObjectsOfType<Foo>();\n#endif\n", true)),
+    "control: a diagnostic-conditional scene query (ITEMMARKER_DIAG / DEBUG) is excluded from the release path");
+
+Check(!sceneQueryPattern.IsMatch(releaseProduction["SessionMarks/SessionMarkRuntime.cs"] ?? string.Empty)
+    && !sceneQueryPattern.IsMatch(releaseProduction["SessionMarks/SessionMarkScanner.cs"] ?? string.Empty),
+    "an NB command, both entry points and the per-frame session drain stay free of scene queries in release (runtime + scanner)");
+Check(!sceneQueryPattern.IsMatch(releaseProduction["Features/ItemMarker.cs"] ?? string.Empty)
+    && !sceneQueryPattern.IsMatch(releaseProduction["Managers/ItemMarkerManager.cs"] ?? string.Empty),
+    "entering a level and the load-time item-marker path stay free of scene queries in release (feature + manager)");
+
+Match recallSignature = Regex.Match(runtimeSource, @"private static void OnRecallComplete\s*\(");
+int recallStart = recallSignature.Success ? recallSignature.Index : -1;
+int recallEnd = recallStart >= 0 ? runtimeSource.IndexOf("private static void BeginExpedition()", recallStart) : -1;
+var recallBody = recallStart >= 0 && recallEnd > recallStart ? runtimeSource.Substring(recallStart, recallEnd - recallStart) : string.Empty;
+string recallRelease = ReleaseText(recallBody, blankLiterals: true);
+Check(recallRelease.Length > 0
+    && recallRelease.IndexOf("Store.Clear();", StringComparison.Ordinal) >= 0
+    && recallRelease.IndexOf("RollbackRestores(", StringComparison.Ordinal) >= 0,
+    "a rollback still clears the current marks before it restores the captured snapshot");
+Check(recallRelease.Length > 0
+    && !sceneQueryPattern.IsMatch(recallRelease)
+    && !Regex.IsMatch(recallRelease, @"\b(?:FindObjectsOfType|FindObjectOfType|FindObjectsByType|FindAnyObjectByType|FindFirstObjectByType|FindObjectsOfTypeAll)\b"),
+    "a completed rollback carries no scene query of its own; together with the scene-query-free release slice it cannot trigger a hidden scene rescan");
+Check(Regex.IsMatch(scannerSource, @"internal static void ForgetPerLevelState\(\)[\s\S]*?LocalOrdinals\.Clear\(\);"),
+    "the level lifecycle still owns the ordinal map, exactly as before");
 Check(!runtimeSource.Contains("Task.Run(", StringComparison.Ordinal)
     && !runtimeSource.Contains("ThreadPool", StringComparison.Ordinal)
     && !scannerSource.Contains("Task.Run(", StringComparison.Ordinal)
     && !scannerSource.Contains("ThreadPool", StringComparison.Ordinal),
-    "the warmup stays on the Unity main thread - no background Unity API");
-
-// P3: a rollback rebuilds the instances of the current level, so the level's one sweep has to be dropped on the rollback
-// event itself - before this build even asks what the snapshot restores - and only the sweep: the local ordinals the exact
-// identification of this level's container items needs must survive it.
-int recallStart = runtimeSource.IndexOf("private static void OnRecallComplete(", StringComparison.Ordinal);
-int recallEnd = recallStart >= 0 ? runtimeSource.IndexOf("private static void BeginExpedition()", recallStart) : -1;
-var recallBody = recallStart >= 0 && recallEnd > recallStart ? runtimeSource.Substring(recallStart, recallEnd - recallStart) : string.Empty;
-Check(recallBody.Length > 0
-    && recallBody.IndexOf("SessionMarkScanner.InvalidateSceneSweep();", StringComparison.Ordinal) >= 0
-    && recallBody.IndexOf("SessionMarkScanner.InvalidateSceneSweep();", StringComparison.Ordinal) < recallBody.IndexOf("RollbackRestores(", StringComparison.Ordinal),
-    "a rollback invalidates the level's sweep on the event itself, before anything is restored or skipped");
-Check(recallBody.IndexOf("Store.Clear();", StringComparison.Ordinal) >= 0
-    && recallBody.IndexOf("Store.Clear();", StringComparison.Ordinal) < recallBody.IndexOf("SessionMarkScanner.InvalidateSceneSweep();", StringComparison.Ordinal),
-    "and that happens on the same path that clears the marks, so no snapshot and no state order can skip it");
-Check(!recallBody.Contains("ForgetPerLevelState", StringComparison.Ordinal)
-    && !recallBody.Contains("LocalOrdinals", StringComparison.Ordinal),
-    "the rollback does not drop the per-level identity maps it still needs to find each restored item again");
-Check(scannerSource.Contains("internal static void InvalidateSceneSweep() => SceneIndex.Invalidate();", StringComparison.Ordinal)
-    && !Regex.IsMatch(scannerSource, @"internal static void InvalidateSceneSweep\(\)[^}]*LocalOrdinals"),
-    "the new entry point drops the sweep only - the ordinal map is not touched by it");
-Check(Regex.IsMatch(scannerSource, @"internal static void ForgetPerLevelState\(\)[\s\S]*?LocalOrdinals\.Clear\(\);"),
-    "the level lifecycle still owns the ordinal map, exactly as before");
-int sweepStart = scannerSource.IndexOf("private static void EnsureSessionMarkHosts()", StringComparison.Ordinal);
-int sweepEnd = sweepStart >= 0 ? scannerSource.IndexOf("private static bool IsLevelLive()", sweepStart) : -1;
-var sweepBody = sweepStart >= 0 && sweepEnd > sweepStart ? scannerSource.Substring(sweepStart, sweepEnd - sweepStart) : string.Empty;
-Check(sweepBody.IndexOf("if (!SceneIndex.NeedsCommandSweep(levelLive))", StringComparison.Ordinal) >= 0
-    && sweepBody.IndexOf("if (!SceneIndex.NeedsCommandSweep(levelLive))", StringComparison.Ordinal) < sweepBody.IndexOf("SceneIndex.Advance(CreateSweep, finish: true)", StringComparison.Ordinal),
-    "the guard really runs before the first scene walk of the command");
-Check(sweepBody.Contains("IsLevelLive()", StringComparison.Ordinal) && !sweepBody.Contains("gameObject.AddComponent", StringComparison.Ordinal),
-    "the sweep itself never adds a component for a command: hosting happens per instance inside Host, once per level");
+    "the session index and warmup stay on the Unity main thread - no background Unity API");
 Check(runtimeSource.Contains("MarkerPlacementDiagnostics.Enabled", StringComparison.Ordinal)
-    && runtimeSource.Contains("[DIAG] session command:", StringComparison.Ordinal)
-    && runtimeSource.Contains("SessionMarkScanner.SceneIndexSnapshot", StringComparison.Ordinal),
-    "the optional command diagnostic prints the zone/dimension and the sweep counters, and nothing at all while it is off");
-
-// Warmup pacing: each Advance(frame) consumes exactly one slice - a lookup or a paced host batch, never both.
-long ticksPerMs = Math.Max(1, Stopwatch.Frequency / 1000);
-long Ms(double value) => (long)Math.Round(value * ticksPerMs);
-Check(SessionMarkWarmupPacer.MaxInstancesPerSlice == 24
-    && SessionMarkWarmupPacer.MaxHostsPerSlice <= 4
-    && SessionMarkWarmupPacer.HostSliceBudgetMilliseconds <= 4.0,
-    "warmup keeps the 24-instance skip cap while capping host creation per frame to a small count and a 4 ms soft budget");
-Check(!SessionMarkWarmupPacer.ContinueHostSlice(1, 1, Ms(4.0)) && !SessionMarkWarmupPacer.ContinueHostSlice(1, 1, Ms(30.0)),
-    "one host creation that reaches the soft budget ends the frame's host slice - the next marker waits for the next frame");
-Check(SessionMarkWarmupPacer.ContinueHostSlice(1, 0, Ms(0.05)) && SessionMarkWarmupPacer.ContinueHostSlice(23, 0, Ms(0.05)),
-    "checking an already-hosted instance is cheap and keeps the slice going");
-Check(!SessionMarkWarmupPacer.ContinueHostSlice(SessionMarkWarmupPacer.MaxInstancesPerSlice, 0, 0)
-    && !SessionMarkWarmupPacer.ContinueHostSlice(1, SessionMarkWarmupPacer.MaxHostsPerSlice, 0),
-    "the instance batch cap and the per-frame host cap both end a host slice");
-Check(SessionMarkWarmupPacer.TicksToMilliseconds(-5) == 0.0 && Math.Abs(SessionMarkWarmupPacer.TicksToMilliseconds(Stopwatch.Frequency) - 1000.0) < 0.001,
-    "tick accounting converts once and never trusts a negative reading");
-
-var warmIndex = new SessionMarkSceneIndex();
-int warmStarts = 0;
-IEnumerable<SessionMarkSweepSlice> WarmSource()
-{
-    warmStarts++;
-    yield return new SessionMarkSweepSlice(SessionMarkSweepSliceKind.Lookup, 0, 0, 0, Ms(10));
-    yield return new SessionMarkSweepSlice(SessionMarkSweepSliceKind.Host, 0, 1, 1, Ms(30));
-    yield return new SessionMarkSweepSlice(SessionMarkSweepSliceKind.Lookup, 1, 0, 0, Ms(2));
-    yield return new SessionMarkSweepSlice(SessionMarkSweepSliceKind.Host, 1, 24, 3, Ms(40));
-}
-warmIndex.BeginCommand();
-warmIndex.BeginWarmup();
-warmIndex.Advance(WarmSource, finish: false);
-Check(warmStarts == 1 && warmIndex.LookupSlices == 1 && warmIndex.HostSlices == 0 && !warmIndex.SweptThisLevel,
-    "factory warmup advances exactly one lookup slice per frame and does not publish partial readiness");
-Check(warmIndex.Steps == 1 && Math.Abs(warmIndex.LookupMilliseconds - 10) < 0.01 && warmIndex.SlowestLookupType == 0
-    && warmIndex.SlowestHostType == -1,
-    "the lookup slice records its elapsed time and type index at once");
-warmIndex.Advance(WarmSource, finish: false);
-Check(warmIndex.LookupSlices == 1 && warmIndex.HostSlices == 1 && warmIndex.Steps == 2
-    && Math.Abs(warmIndex.HostMilliseconds - 30) < 0.01 && Math.Abs(warmIndex.MaxHostMilliseconds - 30) < 0.01
-    && warmIndex.SlowestHostType == 0,
-    "the next frame runs only the host slice: lookup and host creation never share a frame, and the partial counts stay unpublished");
-warmIndex.BeginCommand();
-Check(warmIndex.NeedsCommandSweep(false), "a half-done warmup while the level is still loading does not let a command skip the sweep");
-warmIndex.Advance(WarmSource, finish: true);
-Check(warmStarts == 1 && warmIndex.SweptThisLevel && warmIndex.LookupSlices == 2 && warmIndex.HostSlices == 2 && warmIndex.Steps == 4,
-    "an early command finishes only the remainder of the same sweep - it never restarts the walk");
-Check(warmIndex.InstancesExamined == 25 && warmIndex.HostsAdded == 4
-    && Math.Abs(warmIndex.LookupMilliseconds - 12) < 0.01 && Math.Abs(warmIndex.HostMilliseconds - 70) < 0.01
-    && Math.Abs(warmIndex.MaxLookupMilliseconds - 10) < 0.01 && Math.Abs(warmIndex.MaxHostMilliseconds - 40) < 0.01
-    && warmIndex.SlowestLookupType == 0 && warmIndex.SlowestHostType == 1,
-    "segmented timings accumulate lookup and host totals independently, keep each maximum and the slowest type");
-Check(warmIndex.WarmupSettled && !warmIndex.NeedsCommandSweep(false) && !warmIndex.NeedsSweep(true),
-    "once the factory warmup completed, a loading-time command reuses that sweep instead of repeating the 8 global lookups");
-warmIndex.BeginCommand();
-if (!warmIndex.NeedsCommandSweep(false))
-    warmIndex.NoteSkippedSweep();
-Check(warmIndex.SkippedSweeps == 1 && warmIndex.Sweeps == 1,
-    "the reused sweep is counted as skipped and the level still paid for one sweep only");
-warmIndex.Invalidate();
-Check(!warmIndex.SweptThisLevel && !warmIndex.WarmupSettled && warmIndex.NeedsCommandSweep(false)
-    && warmIndex.Steps == 0 && warmIndex.LookupSlices == 0 && warmIndex.HostSlices == 0
-    && warmIndex.LookupMilliseconds == 0 && warmIndex.HostMilliseconds == 0
-    && warmIndex.MaxLookupMilliseconds == 0 && warmIndex.MaxHostMilliseconds == 0
-    && warmIndex.SlowestLookupType == -1 && warmIndex.SlowestHostType == -1,
-    "recall / re-entry / rollback invalidates the partial sweep and restarts every timing counter");
-warmIndex.BeginWarmup();
-warmIndex.Advance(WarmSource, finish: false);
-warmIndex.Invalidate();
-warmIndex.BeginWarmup();
-warmIndex.Advance(WarmSource, finish: true);
-Check(warmStarts == 3 && warmIndex.SweptThisLevel && warmIndex.InstancesExamined == 25 && warmIndex.Sweeps == 1,
-    "after invalidation a new sweep starts from the first type and stops only when complete");
-
-var earlyIndex = new SessionMarkSceneIndex();
-earlyIndex.BeginCommand();
-earlyIndex.Advance(WarmSource, finish: true);
-Check(earlyIndex.SweptThisLevel && !earlyIndex.WarmupSettled && earlyIndex.NeedsCommandSweep(false),
-    "a command sweep issued before the factory warmup never suppresses the next loading-time check");
-
-var toggleIndex = new SessionMarkSceneIndex();
-int toggleStarts = 0;
-int toggleYielded = 0;
-IEnumerable<SessionMarkSweepSlice> ToggleSource()
-{
-    toggleStarts++;
-    yield return new SessionMarkSweepSlice(SessionMarkSweepSliceKind.Lookup, 0, 0, 0, Ms(1));
-    toggleYielded++;
-    yield return new SessionMarkSweepSlice(SessionMarkSweepSliceKind.Host, 0, 1, 0, Ms(1));
-    toggleYielded++;
-    yield return new SessionMarkSweepSlice(SessionMarkSweepSliceKind.Lookup, 1, 0, 0, Ms(1));
-    toggleYielded++;
-}
-toggleIndex.BeginWarmup();
-toggleIndex.Advance(ToggleSource, finish: false);
-// Markers switched off: Tick is skipped, so Advance simply does not run for a few frames.
-toggleIndex.Advance(ToggleSource, finish: false);
-toggleIndex.Advance(ToggleSource, finish: false);
-Check(toggleStarts == 1 && !toggleIndex.SweptThisLevel && toggleIndex.Steps == 3,
-    "switching markers off pauses the warmup without restarting or publishing the sweep");
-toggleIndex.Advance(ToggleSource, finish: false);
-Check(toggleStarts == 1 && toggleYielded == 3 && toggleIndex.SweptThisLevel && toggleIndex.WarmupSettled,
-    "switching markers back on resumes the same pending sweep from where it stopped");
-
-var repeatIndex = new SessionMarkSceneIndex();
-repeatIndex.BeginWarmup();
-repeatIndex.Advance(ToggleSource, finish: true);
-repeatIndex.Invalidate();
-repeatIndex.BeginWarmup();
-repeatIndex.Advance(ToggleSource, finish: true);
-Check(repeatIndex.Sweeps == 1 && repeatIndex.SweptThisLevel && repeatIndex.LookupSlices == 2 && repeatIndex.HostSlices == 1,
-    "re-entering a level after invalidation repeats the complete coverage once, with the same eight-type walk");
+    && runtimeSource.Contains("[DIAG] session command:", StringComparison.Ordinal),
+    "the optional command diagnostic is still gated behind MarkerPlacementDiagnostics.Enabled and prints nothing while it is off");
 var actualReplicatedKind = SessionMarkInstanceIdentity.Decide(true, -1, 123UL, 772UL, 456UL, 0,
     out int actualReplicatedSlot, out ulong actualReplicatedKey);
 Check(actualReplicatedKind == SessionMarkIdentityKind.Replicator && actualReplicatedSlot == -1 && actualReplicatedKey == 772UL,
     "unresolved container alignment uses an actual replicator key rather than a local ordinal");
-Check(runtimeSource.Contains("LG_Factory.OnFactoryBuildDone += _factoryBuiltCallback", StringComparison.Ordinal)
-    && runtimeSource.Contains("SessionMarkScanner.WarmupStep()", StringComparison.Ordinal)
-    && runtimeSource.Contains("_factoryBuilt && _postGeneration", StringComparison.Ordinal)
-    && runtimeSource.Contains("_postGeneration = next is eGameStateName.ReadyToStopElevatorRide", StringComparison.Ordinal)
-    && runtimeSource.Contains("(!SessionMarkScanner.SceneReady && !_warmupFailed)", StringComparison.Ordinal),
-    "factory warmup is wired and polling waits for a complete index without requiring a local command");
+
+// Native setup events are the only way instances enter the index; the release build reports it through [NB] index:.
+string releaseWithStrings = string.Join("\n", projectSources
+    .Where(rel => rel.EndsWith(".cs", StringComparison.OrdinalIgnoreCase))
+    .Select(rel => ReleaseText(File.ReadAllText(Path.Combine(root, rel.Replace('/', Path.DirectorySeparatorChar))), blankLiterals: false)));
+Check(releaseWithStrings.Contains("[NB] index:", StringComparison.Ordinal), "the release build writes the [NB] index: receipt the real-log verification keys on");
+Check(releaseWithStrings.Contains("nameof(ItemSpawnManager.SpawnItem)", StringComparison.Ordinal)
+    && releaseWithStrings.Contains("nameof(LG_ResourceContainer_Storage.SetSpawnNode)", StringComparison.Ordinal)
+    && releaseWithStrings.Contains("nameof(LG_ComputerTerminal.Setup)", StringComparison.Ordinal),
+    "the native setup hooks that register instances into the material index are still present");
+Check(Version.TryParse(expectedBuildVersion, out Version parsedBuildVersion) && parsedBuildVersion >= new Version(1, 5, 4),
+    "the build version is at least 1.5.4 so real logs can be told apart from the 1.5.3 baseline (" + expectedBuildVersion + ")");
+Match pluginInfoVersion = Regex.Match(Source("PluginInfo.cs"), @"VERSION\s*=\s*""([^""]+)""");
+Check(pluginInfoVersion.Success && pluginInfoVersion.Groups[1].Value == expectedBuildVersion,
+    "PluginInfo.VERSION agrees with the project version (" + expectedBuildVersion + ")");
+// --- 1.5.4-rc2 crash regression: item custom-data events reach the session index through the three legacy derived
+// pickup hooks exactly once. Patching ItemInLevel.OnCustomDataUpdated (base) next to the three overrides doubled the
+// callback and drove the IL2CPP reverse-pinvoke stack into unbounded recursion; no base or duplicate
+// OnCustomDataUpdated hook may come back, and the remaining lifecycle hooks keep feeding the index without any scan.
+var harmonyTargets = new List<(string File, string Type, string Method)>();
+foreach (string sourceFile in projectSources.Where(p => p.EndsWith(".cs", StringComparison.OrdinalIgnoreCase)))
+{
+    foreach (Match harmonyHook in Regex.Matches(Source(sourceFile), @"\[HarmonyPatch\(typeof\((\w+)\),\s*nameof\((\w+)\.(\w+)\)\)\]"))
+        harmonyTargets.Add((sourceFile, harmonyHook.Groups[1].Value, harmonyHook.Groups[3].Value));
+}
+var customDataHooks = harmonyTargets.Where(h => h.Method == "OnCustomDataUpdated")
+    .Select(h => h.File + ":" + h.Type)
+    .OrderBy(h => h, StringComparer.Ordinal)
+    .ToList();
+Check(customDataHooks.SequenceEqual(new[]
+    {
+        "Features/ItemMarker.cs:CarryItemPickup_Core",
+        "Features/ItemMarker.cs:ConsumablePickup_Core",
+        "Features/ItemMarker.cs:ResourcePackPickup",
+    }),
+    "OnCustomDataUpdated is hooked exactly once per legacy derived pickup class and never on the ItemInLevel base: " + string.Join(", ", customDataHooks));
+string indexEventsSource = Source("SessionMarks/SessionMarkIndexEvents.cs");
+string indexSourceText = Source("SessionMarks/SessionMarkIndex.cs");
+Check(!customDataHooks.Any(h => h.EndsWith(":ItemInLevel", StringComparison.Ordinal))
+    && !harmonyTargets.Any(h => h.Method == "OnCustomDataUpdated" && h.File != "Features/ItemMarker.cs")
+    && !Regex.IsMatch(indexEventsSource, @"\[HarmonyPatch\([^\]\r\n]*OnCustomDataUpdated")
+    && !indexEventsSource.Contains("SessionMarkIndex.OnItemCustomData(", StringComparison.Ordinal),
+    "SessionMarkIndexEvents registers no OnCustomDataUpdated hook on the base or the three derived classes (no double registration)");
+var sharedStubHooks = harmonyTargets.Where(h => h.Type == "ItemReplicationManager" && h.Method == "OnItemDeSpawn").ToList();
+Check(sharedStubHooks.Count == 0
+    && !indexEventsSource.Contains("OnItemDeSpawn", StringComparison.Ordinal)
+    && !indexEventsSource.Contains("OnReplicatedDespawnBegin", StringComparison.Ordinal)
+    && !indexSourceText.Contains("OnReplicatedDespawnBegin", StringComparison.Ordinal),
+    "no Harmony hook targets the shared empty native stub ItemReplicationManager.OnItemDeSpawn (aliased with ItemInLevel.OnCustomDataUpdated), and its dead index method is gone");
+Check(Regex.Matches(indexEventsSource, @"\[HarmonyPatch\(").Count == 16
+    && new[] { "OnReplicatedSpawn", "OnItemSetup", "OnItemPlaced", "OnItemPickedUp", "OnItemDespawned", "OnContainerItemAdded", "OnContainerItemRemoved" }
+        .All(entry => indexEventsSource.Contains("SessionMarkIndex." + entry + "(", StringComparison.Ordinal))
+    && !sceneQueryPattern.IsMatch(ReleaseText(indexEventsSource, blankLiterals: true))
+    && !sceneQueryPattern.IsMatch(ReleaseText(indexSourceText, blankLiterals: true)),
+    "the remaining 16 session index hooks forward their native lifecycle events directly to the index, with no scene scan fallback");
+string derivedCustomDataHooks = Regex.Match(featureText, @"\[HarmonyPatch\(typeof\(CarryItemPickup_Core\), nameof\(CarryItemPickup_Core\.OnCustomDataUpdated\)\)\][\s\S]*?\[HarmonyPatch\(typeof\(LG_ComputerTerminal\)").Value;
+Check(Regex.Matches(derivedCustomDataHooks, @"TryGetValue\(__instance\.GetInstanceID\(\), out var marker\)").Count == 3
+    && Regex.Matches(derivedCustomDataHooks, @"marker\.OnItemCustomDataUpdate\(customDataCopy\);").Count == 3
+    && !derivedCustomDataHooks.Contains("SessionMarkIndex.OnItemCustomData", StringComparison.Ordinal),
+    "each legacy derived hook forwards to an existing marker once and keeps the missing-marker branch as an early return (the index reads live availability, nothing is registered twice)");
+string indexCustomDataBody = Regex.Match(Source("SessionMarks/SessionMarkIndex.cs"), @"internal static void OnItemCustomData\(ItemInLevel item, float ammo, int byteState\)[\s\S]*?\n    \}").Value;
+Check(Regex.Matches(itemMarkerSource, @"SessionMarkIndex\.OnItemCustomData\(m_item, custom\.ammo, custom\.byteState\);").Count == 1
+    && indexCustomDataBody.Contains("EvaluateItemContent(item, placed, ammo, byteState, ref seen)", StringComparison.Ordinal)
+    && indexCustomDataBody.Contains("SetAvailable(item, SessionMarkHostKind.Item, available);", StringComparison.Ordinal)
+    && Source("SessionMarks/SessionMarkIndex.cs").Contains("return SessionMarkAvailability.IsAvailable(true, family, infinite, showTotal, consumableMax, ammo, byteState, seenAmmoPositive);", StringComparison.Ordinal)
+    && itemMarkerSource.Contains("internal override bool SessionMarkEligible => IsPlacedInLevel && SessionMarkIndex.IsItemAvailable(m_item);", StringComparison.Ordinal),
+    "the single custom-data path feeds ammo/byteState into the index content rule, and marker eligibility still reads the live availability");
+string hostForMarkers = Source("Framework/ItemMarkerHost.cs");
+int markersGuard = hostForMarkers.IndexOf("if (ItemMarkerProMax.Plugin.MarkersEnabled)", StringComparison.Ordinal);
+Check(markersGuard >= 0
+    && hostForMarkers.IndexOf("SessionMarkRuntime.Tick(now);", StringComparison.Ordinal) > markersGuard
+    && hostForMarkers.IndexOf("SessionMarkRuntime.ProcessPending(now);", StringComparison.Ordinal) > markersGuard,
+    "the host gates both the display pass and the network drain behind the master MarkersEnabled switch");
 Check(hawBackendSource.Contains("nameof(SNet_Core_STEAM.OnP2PSessionRequest)", StringComparison.Ordinal)
     && hawLobbySource.IndexOf("HawCapability.TryParse(capabilityNamespace, capability!", StringComparison.Ordinal) < hawLobbySource.IndexOf("backend.AcceptPeer(sender)", StringComparison.Ordinal)
     && hawLobbySource.Contains("member.IsBot", StringComparison.Ordinal)
@@ -3916,6 +3836,863 @@ Check(runtimeSource.Contains("command.operation == eBufferOperationType.StartRec
     "the native buffer hook distinguishes join from recall and a fresh expedition clears stale recall state");
 Check(scannerSource.Contains("Identified = identified && provenDimension >= 0", StringComparison.Ordinal),
     "an unknown instance dimension may use a local display fallback but is not sent as a proven dimension");
+
+// --- 1.5.4 integration: the pure event-index ledger and pending queue are part of the verification suite.
+// Ledger: idempotent registration per kind+instance, source counts, availability, honest [NB] index: receipt.
+var nbLedger = new SessionMarkIndexLedger();
+Check(nbLedger.Register(SessionMarkHostKind.Item, 101, SessionMarkIndexSource.Spawn, true), "ledger registers an item host once");
+Check(!nbLedger.Register(SessionMarkHostKind.Item, 101, SessionMarkIndexSource.Setup, true), "a repeated registration of the same kind and id is ignored");
+Check(nbLedger.Register(SessionMarkHostKind.ComputerTerminal, 101, SessionMarkIndexSource.Setup, true), "another kind with the same instance id is a separate entry");
+Check(!nbLedger.Register(SessionMarkHostKind.Item, 0, SessionMarkIndexSource.Spawn, true) && !nbLedger.Register((SessionMarkHostKind)99, 5, SessionMarkIndexSource.Spawn, true), "id 0 and invalid kinds are refused");
+Check(nbLedger.Registered == 2 && nbLedger.Available == 2 && nbLedger.KindCountOf(SessionMarkHostKind.Item) == 1
+    && nbLedger.SourceCountOf(SessionMarkIndexSource.Spawn) == 1 && nbLedger.SourceCountOf(SessionMarkIndexSource.Setup) == 1,
+    "ledger counts per kind and per source");
+Check(nbLedger.SetAvailable(SessionMarkHostKind.Item, 101, false) && !nbLedger.SetAvailable(SessionMarkHostKind.Item, 101, false)
+    && nbLedger.Available == 1 && !nbLedger.IsAvailable(SessionMarkHostKind.Item, 101),
+    "availability toggles once and reports no-op repeats");
+Check(nbLedger.NoteMarker(SessionMarkHostKind.Item, 101, true) && !nbLedger.NoteMarker(SessionMarkHostKind.Item, 101, true) && nbLedger.Markers == 1,
+    "marker presence is counted once per entry");
+nbLedger.BeginBackfill();
+nbLedger.NoteSlice(Stopwatch.Frequency / 1000, 3);
+nbLedger.NoteSettled();
+string nbLedgerLine = nbLedger.Describe(2, 5);
+Check(nbLedger.Ready && nbLedgerLine.StartsWith("[NB] index: ready=1 settled=1 registered=2 available=1 markers=1 pending=2 zones=5 ", StringComparison.Ordinal)
+    && nbLedgerLine.Contains("sources=Setup=1,Spawn=1", StringComparison.Ordinal)
+    && nbLedgerLine.Contains("kinds=Item=1,ComputerTerminal=1", StringComparison.Ordinal)
+    && nbLedgerLine.Contains("errors=0 notReady=0", StringComparison.Ordinal),
+    "the [NB] index: receipt reports live counters and the ready/settled flags: " + nbLedgerLine);
+nbLedger.BeginBackfill();
+nbLedger.NoteError();
+nbLedger.NoteSettled();
+Check(!nbLedger.Ready && nbLedger.Describe(0, 0).StartsWith("[NB] index: ready=0 settled=1 registered=2", StringComparison.Ordinal),
+    "an error during backfill makes the receipt honestly not ready even when settled");
+nbLedger.Unregister(SessionMarkHostKind.ComputerTerminal, 101);
+Check(!nbLedger.Contains(SessionMarkHostKind.ComputerTerminal, 101) && nbLedger.Registered == 1
+    && nbLedger.KindCountOf(SessionMarkHostKind.ComputerTerminal) == 0,
+    "unregistering removes one entry and its counts");
+nbLedger.Reset();
+Check(nbLedger.Registered == 0 && nbLedger.Available == 0 && nbLedger.Markers == 0 && !nbLedger.Settled,
+    "reset drops the level stock and backfill state");
+
+// Pending queue: receive-first entries queue once by id, carry capture origin, and expire after MaxAttempts.
+var nbQueue = new SessionMarkPendingQueue();
+Check(nbQueue.Defer(entryA, true, false, 0) && !nbQueue.Defer(entryA, true, false, 0) && !nbQueue.Defer(default, true, false, 0),
+    "the pending queue accepts an id once and refuses duplicates or id 0");
+Check(nbQueue.Defer(fourInOneContainer[0], false, true, 2) && nbQueue.Count == 2
+    && nbQueue.Contains(entryA.Id) && nbQueue.Contains(fourInOneContainer[0].Id),
+    "entries from a rollback capture keep their origin");
+var nbQueueCopy = new List<SessionMarkPendingQueue.Entry>();
+nbQueue.CopyTo(nbQueueCopy);
+Check(nbQueueCopy.Count == 2
+    && nbQueueCopy.Any(e => e.Item.Id == entryA.Id && e.FromReceived && !e.ReceivedAtCapture)
+    && nbQueueCopy.Any(e => e.Item.Id == fourInOneContainer[0].Id && !e.FromReceived && e.ReceivedAtCapture && e.CaptureBuffer == 2),
+    "the copied pending entries preserve received/capture origin");
+Check(nbQueue.Remove(fourInOneContainer[0].Id) && !nbQueue.Remove(fourInOneContainer[0].Id) && nbQueue.Count == 1,
+    "removing a pending entry is exact and idempotent");
+int nbQueueExpired = 0;
+for (int attempt = 0; attempt < SessionMarkPendingQueue.MaxAttempts; attempt++)
+    if (nbQueue.NoteFailed(entryA.Id)) nbQueueExpired++;
+Check(nbQueueExpired == 1 && nbQueue.Count == 0, "a pending entry is spent and removed exactly at MaxAttempts");
+for (int fill = 0; fill < SessionMarkPendingQueue.MaxEntries + 8; fill++)
+    nbQueue.Defer(new SessionMarkItem(11, 11, 900 + fill, 0, keyHash, -1, (ulong)(fill + 1), SessionMarkIdentityKind.Replicator), true, false, 0);
+Check(nbQueue.Count == SessionMarkPendingQueue.MaxEntries, "the pending queue is bounded (" + nbQueue.Count + ")");
+nbQueue.Clear();
+Check(nbQueue.Count == 0, "a reset / new run clears the pending queue");
+// --- 1.5.4 runtime fix: a command issued while the event-maintained index is not ready is queued locally (never a
+// half scan), keeps the origin zone/dimension, runs once when the same level is ready, and is bounded.
+var deferPlan = ParseOrThrow("NB RES", SessionMarkEntryPoint.Terminal);
+var deferPlanChat = ParseOrThrow("/NB RES", SessionMarkEntryPoint.Chat);
+var deferOtherPlan = ParseOrThrow("NB CON", SessionMarkEntryPoint.Terminal);
+var deferQueue = new SessionMarkCommandQueue();
+Check(SessionMarkCommandQueue.MaxCommands > 0 && SessionMarkCommandQueue.MaxCommands <= 8
+    && SessionMarkCommandQueue.MaxWaitSeconds > 0f && SessionMarkCommandQueue.MaxWaitSeconds <= 30f,
+    "the deferred-command queue is bounded both in entries and in wait time");
+Check(deferQueue.TryEnqueue(deferPlan, 11, 0, false, 7, 100f, out int deferTicket, out bool deferMerged)
+    && !deferMerged && deferQueue.Count == 1 && deferTicket != 0,
+    "a command issued before the index is ready is queued locally instead of scanning");
+Check(deferQueue.Poll(101f, 7, settled: false, ready: false, pendingHosts: 0, out _) == SessionMarkDeferredOutcome.Waiting
+    && deferQueue.Count == 1,
+    "an unsettled index never executes the queued command (no half scan disguised as complete)");
+Check(deferQueue.TryEnqueue(deferPlan, 11, 0, false, 7, 102f, out int deferMergedTicket, out bool deferMergedAgain)
+    && deferMergedAgain && deferMergedTicket == deferTicket && deferQueue.Count == 1,
+    "a repeated identical command is merged into the waiting one instead of queueing or sending twice");
+Check(deferQueue.TryEnqueue(deferPlanChat, 11, 0, false, 7, 103f, out int deferChatTicket, out bool deferChatMerged)
+    && deferChatMerged && deferChatTicket == deferTicket && deferQueue.Count == 1,
+    "the same command typed in chat merges with the terminal one: one execution only");
+Check(deferQueue.TryEnqueue(deferOtherPlan, 11, 0, false, 7, 104f, out _, out bool deferOtherMerged)
+    && !deferOtherMerged && deferQueue.Count == 2,
+    "a different command of the same zone is its own queued entry");
+Check(deferQueue.Poll(110f, 7, settled: true, ready: true, pendingHosts: 3, out _) == SessionMarkDeferredOutcome.Waiting
+    && deferQueue.Count == 2,
+    "a settled ready index with hosts still pending keeps the command waiting instead of scanning a partial set");
+Check(deferQueue.Poll(111f, 7, settled: true, ready: true, pendingHosts: 0, out SessionMarkDeferredCommand deferRun)
+    == SessionMarkDeferredOutcome.Execute
+    && deferRun.Plan.Resources && !deferRun.Plan.Consumables && deferRun.ZoneId == 11 && deferRun.Dimension == 0
+    && !deferRun.CrossZone && deferRun.Context == 7 && deferRun.Ticket == deferTicket,
+    "once ready the queued command runs once with the zone, dimension and filter it was issued with");
+Check(deferQueue.Poll(112f, 7, settled: true, ready: true, pendingHosts: 0, out SessionMarkDeferredCommand deferSecond)
+    == SessionMarkDeferredOutcome.Execute && deferSecond.Plan.Consumables && deferSecond.Ticket != deferTicket
+    && deferSecond.Ticket != 0 && deferQueue.Count == 0,
+    "the next waiting command runs once in FIFO order");
+Check(deferQueue.Poll(113f, 7, settled: true, ready: true, pendingHosts: 0, out _) == SessionMarkDeferredOutcome.Waiting
+    && deferQueue.Count == 0,
+    "an executed command leaves the queue, so the same request can never be sent twice");
+// settled but not ready: a missing source or recorded error fails fast with a clear reason instead of hanging or half scanning
+var deferUnavailable = new SessionMarkCommandQueue();
+deferUnavailable.TryEnqueue(deferPlan, 11, 0, false, 7, 10f, out _, out _);
+Check(deferUnavailable.Poll(10.5f, 7, settled: true, ready: false, pendingHosts: 0, out SessionMarkDeferredCommand deferDead)
+    == SessionMarkDeferredOutcome.Unavailable && deferDead.ZoneId == 11 && deferUnavailable.Count == 0,
+    "a settled index that is not ready drops the command at once (a missing source cannot hang the wait)");
+// bounded wait: still waiting just before MaxWaitSeconds, expired at the boundary, dropped without running
+var deferTimeout = new SessionMarkCommandQueue();
+deferTimeout.TryEnqueue(deferPlan, 11, 0, false, 3, 200f, out _, out _);
+Check(deferTimeout.Poll(200f + SessionMarkCommandQueue.MaxWaitSeconds - 0.01f, 3, settled: false, ready: false, pendingHosts: 0, out _)
+    == SessionMarkDeferredOutcome.Waiting && deferTimeout.Count == 1,
+    "just inside the bounded wait the queued command is still waiting");
+Check(deferTimeout.Poll(200f + SessionMarkCommandQueue.MaxWaitSeconds, 3, settled: false, ready: false, pendingHosts: 0, out _)
+    == SessionMarkDeferredOutcome.Expired && deferTimeout.Count == 0,
+    "at the wait boundary the command expires instead of waiting forever");
+// epoch: a command of a level/run that is gone is dropped as stale, never run in the new level
+var deferEpoch = new SessionMarkCommandQueue();
+deferEpoch.TryEnqueue(deferPlan, 11, 0, false, 4, 50f, out _, out _);
+Check(deferEpoch.Poll(51f, 5, settled: true, ready: true, pendingHosts: 0, out SessionMarkDeferredCommand deferStale)
+    == SessionMarkDeferredOutcome.Stale && deferStale.Context == 4 && deferEpoch.Count == 0,
+    "a command from another level/run epoch is dropped, never scanned in the new level's zone");
+// bounded queue: further commands are refused instead of piling up; clearing drops every waiting command
+var deferFull = new SessionMarkCommandQueue();
+int deferQueued = 0;
+for (int index = 0; index < SessionMarkCommandQueue.MaxCommands; index++)
+{
+    if (deferFull.TryEnqueue(ParseOrThrow("NB FILTER_" + index, SessionMarkEntryPoint.Terminal), 11, 0, false, 1, 1f, out _, out _))
+        deferQueued++;
+}
+Check(deferQueued == SessionMarkCommandQueue.MaxCommands && deferFull.Count == SessionMarkCommandQueue.MaxCommands
+    && !deferFull.TryEnqueue(deferPlan, 11, 0, false, 1, 1f, out int deferRefusedTicket, out bool deferRefusedMerged)
+    && !deferRefusedMerged && deferRefusedTicket == 0 && deferFull.Count == SessionMarkCommandQueue.MaxCommands,
+    "the waiting queue is capped: further commands are refused instead of piling up");
+deferFull.Clear();
+Check(deferFull.Count == 0 && deferFull.Poll(2f, 1, true, true, 0, out _) == SessionMarkDeferredOutcome.Waiting,
+    "clearing (rollback / new run / closing sharing / new level) drops every waiting command");
+var deferResetQueue = new SessionMarkCommandQueue();
+deferResetQueue.TryEnqueue(deferPlan, 11, 0, false, 9, 5f, out _, out _);
+deferResetQueue.Clear();
+Check(deferResetQueue.Count == 0 && deferResetQueue.Poll(6f, 9, true, true, 0, out _) == SessionMarkDeferredOutcome.Waiting,
+    "-R while a command waits clears it: nothing queued can run after the reset");
+// local-only wording: one terminal line per outcome, silent chat, no item names
+foreach (string deferLine in new[]
+{
+    SessionMarkCommandPolicy.QueuedLine(SessionMarkEntryPoint.Terminal),
+    SessionMarkCommandPolicy.MergedLine(SessionMarkEntryPoint.Terminal),
+    SessionMarkCommandPolicy.QueueFullLine(SessionMarkEntryPoint.Terminal),
+    SessionMarkCommandPolicy.ExpiredLine(SessionMarkEntryPoint.Terminal),
+    SessionMarkCommandPolicy.UnavailableLine(SessionMarkEntryPoint.Terminal),
+    SessionMarkCommandPolicy.StaleLine(SessionMarkEntryPoint.Terminal),
+})
+    Check(!string.IsNullOrEmpty(deferLine) && !deferLine.Contains('\n') && deferLine.StartsWith("NB: ", StringComparison.Ordinal),
+        "every deferred-command terminal hint is one local NB line: " + deferLine);
+Check(SessionMarkCommandPolicy.QueuedLine(SessionMarkEntryPoint.Chat) == null
+    && SessionMarkCommandPolicy.MergedLine(SessionMarkEntryPoint.Chat) == null
+    && SessionMarkCommandPolicy.QueueFullLine(SessionMarkEntryPoint.Chat) == null
+    && SessionMarkCommandPolicy.ExpiredLine(SessionMarkEntryPoint.Chat) == null
+    && SessionMarkCommandPolicy.UnavailableLine(SessionMarkEntryPoint.Chat) == null
+    && SessionMarkCommandPolicy.StaleLine(SessionMarkEntryPoint.Chat) == null
+    && SessionMarkCommandPolicy.DroppedLine(SessionMarkEntryPoint.Chat, SessionMarkDeferredOutcome.Expired) == null
+    && SessionMarkCommandPolicy.DroppedLine(SessionMarkEntryPoint.Chat, SessionMarkDeferredOutcome.Unavailable) == null
+    && SessionMarkCommandPolicy.DroppedLine(SessionMarkEntryPoint.Chat, SessionMarkDeferredOutcome.Stale) == null,
+    "the waiting/dropped hints are local terminal lines only: chat stays silent so no hint ever reaches a teammate");
+Check(SessionMarkCommandPolicy.DroppedLine(SessionMarkEntryPoint.Terminal, SessionMarkDeferredOutcome.Expired) == SessionMarkCommandPolicy.ExpiredLine(SessionMarkEntryPoint.Terminal)
+    && SessionMarkCommandPolicy.DroppedLine(SessionMarkEntryPoint.Terminal, SessionMarkDeferredOutcome.Unavailable) == SessionMarkCommandPolicy.UnavailableLine(SessionMarkEntryPoint.Terminal)
+    && SessionMarkCommandPolicy.DroppedLine(SessionMarkEntryPoint.Terminal, SessionMarkDeferredOutcome.Stale) == SessionMarkCommandPolicy.StaleLine(SessionMarkEntryPoint.Terminal)
+    && SessionMarkCommandPolicy.DroppedLine(SessionMarkEntryPoint.Terminal, SessionMarkDeferredOutcome.Execute) == null,
+    "each dropped outcome has its own explicit terminal explanation");
+// Late item regression with the real scan/dispatch types: the command is queued while the level is not ready, the item
+// registers while it waits, and the released command marks and shares that late item in the captured zone.
+var nbDeferSender = new NbTestMachine(0x1F1UL, 121UL, 0xFFF2UL);
+var nbDeferReceiver = new NbTestMachine(0x1F2UL, 121UL, 0xFFF3UL);
+var nbDeferQueue = new SessionMarkCommandQueue();
+var nbDeferPlan = ParseOrThrow("NB RES", SessionMarkEntryPoint.Terminal);
+nbDeferQueue.TryEnqueue(nbDeferPlan, 11, 0, false, 0x51, 10f, out _, out _);
+Check(nbDeferQueue.Poll(10.5f, 0x51, settled: false, ready: false, pendingHosts: 2, out _) == SessionMarkDeferredOutcome.Waiting,
+    "the late-item case starts queued: nothing is marked before the index is ready");
+SessionMarkInstanceIdentity.TryPickupReplicator(2501, 2, 77, out ulong nbDeferPackKey, out ulong nbDeferPackInstance);
+var nbDeferLatePack = nbDeferSender.Add(new NbTestWorldInstance
+{
+    Id = "Defer:pack", Kind = SessionMarkTargetKind.ResourcePack, Key = "AMMOPACK_A", DisplayName = "AMMO PACK",
+    Archetype = "AmmoPackPickup", FacilityKind = null, ZoneNumber = 11, ZoneId = 11, NodeId = 501, Dimension = 0,
+    Data = new SessionMarkItem(11, 11, 501, 0, nbDeferPackKey, -1, nbDeferPackInstance, SessionMarkIdentityKind.PickupReplicator),
+});
+Check(nbDeferQueue.Poll(11f, 0x51, settled: true, ready: true, pendingHosts: 0, out SessionMarkDeferredCommand nbDeferRun) == SessionMarkDeferredOutcome.Execute,
+    "when the same level settles ready the queued command is released once");
+var nbDeferredSelected = nbDeferSender.ScanAndMark(nbDeferRun.Plan, nbDeferRun.ZoneId, nbDeferRun.Dimension, nbDeferRun.CrossZone);
+Check(nbDeferredSelected.Count == 1 && nbDeferredSelected[0].Id == nbDeferLatePack.Data.Id
+    && nbDeferLatePack.SessionHighlighted && nbDeferLatePack.HighlightCount == 1,
+    "the deferred command really marks the item registered while it waited (the item that used to be missed)");
+int nbDeferShare = nbDeferSender.Link.Sent.Count;
+var nbDeferShareResult = nbDeferSender.Share(nbDeferredSelected, new[] { new SessionMarkPeer(nbDeferReceiver.Id, true, nbDeferReceiver.Capability) });
+Check(nbDeferShareResult.PeersAddressed == 1 && nbDeferShareResult.DatagramsSent == 1 && nbDeferSender.Link.Sent.Count == nbDeferShare + 1
+    && SessionMarkWire.TryDecode(nbDeferSender.Link.Sent[nbDeferShare].Payload, nbDeferSender.Link.Sent[nbDeferShare].Payload.Length, out SessionMarkPacket nbDeferPacket)
+    && nbDeferPacket.Items.Length == 1 && nbDeferPacket.Items[0].Id == nbDeferLatePack.Data.Id,
+    "executing the deferred command shares what is allowed at that moment, through the unchanged protocol and filter");
+// Captured zone/dimension survive player movement during the wait.
+var nbDeferMoveQueue = new SessionMarkCommandQueue();
+nbDeferMoveQueue.TryEnqueue(ParseOrThrow("NB", SessionMarkEntryPoint.Terminal), 11, 0, false, 0x52, 20f, out _, out _);
+var nbDeferView = new SessionMarkLocalView();
+nbDeferView.Sample(30f, 12, 1);
+Check(nbDeferMoveQueue.Poll(20.5f, 0x52, settled: true, ready: true, pendingHosts: 0, out SessionMarkDeferredCommand nbDeferMoved)
+    == SessionMarkDeferredOutcome.Execute && nbDeferMoved.ZoneId == 11 && nbDeferMoved.Dimension == 0
+    && !nbDeferView.Contains(nbDeferMoved.ZoneId, nbDeferMoved.Dimension),
+    "player movement during the wait never changes the queued command's captured zone/dimension");
+// Runtime wiring: the queue carries no scanned entry/packet/native handle; readiness gates the scan; -R stays first;
+// every lifecycle that ends the command's scope clears it; the late-entry retry only runs on a settled, drained index.
+string commandPolicySource = Source("Framework/SessionMark/SessionMarkCommandPolicy.cs");
+Check(!commandPolicySource.Contains("SessionMarkItem", StringComparison.Ordinal)
+    && !commandPolicySource.Contains(".Send(", StringComparison.Ordinal)
+    && !commandPolicySource.Contains("UnityEngine", StringComparison.Ordinal)
+    && !commandPolicySource.Contains("AIG_CourseNode", StringComparison.Ordinal),
+    "the queued command carries only managed values: no scanned entry, packet, native node or send path is stored or replayed");
+Check(runtimeSource.Contains("private static bool IndexReadyForCommand()", StringComparison.Ordinal)
+    && runtimeSource.Contains("SessionMarkIndex.Settled && SessionMarkIndex.Ready && SessionMarkIndex.PendingHosts == 0;", StringComparison.Ordinal),
+    "a command is gated on the index really being settled, ready and without pending hosts");
+int resetBranchIndex = runtimeSource.IndexOf("if (plan.Reset)", StringComparison.Ordinal);
+int readinessGateIndex = runtimeSource.IndexOf("if (!IndexReadyForCommand())", StringComparison.Ordinal);
+Check(resetBranchIndex >= 0 && readinessGateIndex > resetBranchIndex
+    && runtimeSource.Contains("DeferredCommands.TryEnqueue(", StringComparison.Ordinal)
+    && runtimeSource.Contains("RunScan(plan, target, dimension, crossZone)", StringComparison.Ordinal),
+    "NB -R stays immediate before the readiness gate; a not-ready scan queues its plan with the captured zone/dimension instead of scanning");
+Check(runtimeSource.Contains("DeferredCommands.Poll(", StringComparison.Ordinal)
+    && runtimeSource.Contains("now, _commandContext, SessionMarkIndex.Settled, SessionMarkIndex.Ready, SessionMarkIndex.PendingHosts,", StringComparison.Ordinal)
+    && runtimeSource.Contains("ResolveDeferredZone(command.ZoneId)", StringComparison.Ordinal)
+    && runtimeSource.Contains("RunScan(command.Plan, target, dimension, crossZone)", StringComparison.Ordinal)
+    && runtimeSource.Contains("WriteTerminal(sink, line);", StringComparison.Ordinal),
+    "the per-frame tick releases a queued command once ready, re-resolves its captured live zone and answers locally");
+Check(rotateCheck.Success && rotateCheck.Value.Contains("Dispatch.DropPending();", StringComparison.Ordinal)
+    && rotateCheck.Value.Contains("ClearDeferredCommands();", StringComparison.Ordinal),
+    "nonce rotation (-R, rollback, new run, sharing close, new level) drops queued commands and stale in-flight delivery assemblies");
+Match bufferCommandCheck = Regex.Match(runtimeSource, @"private static void OnBufferCommand\([\s\S]*?\n    \}");
+Check(bufferCommandCheck.Success && Regex.Matches(bufferCommandCheck.Value, @"ClearDeferredCommands\(\);").Count == 1
+    && Regex.Matches(bufferCommandCheck.Value, @"Dispatch\.DropPending\(\);").Count == 1,
+    "starting a rollback drops queued commands together with the in-flight delivery assemblies");
+Check(leftLevelCheck.Success && leftLevelCheck.Value.Contains("ClearDeferredCommands();", StringComparison.Ordinal),
+    "leaving the level drops every queued command so nothing of this level can run in the next");
+Check(runtimeSource.Contains("&& SessionMarkIndex.Settled && SessionMarkIndex.PendingHosts == 0)", StringComparison.Ordinal)
+    && runtimeSource.Contains("if (!SessionMarkIndex.Settled || SessionMarkIndex.PendingHosts > 0)", StringComparison.Ordinal)
+    && runtimeSource.Contains("MaxPendingResolutionsPerRetry", StringComparison.Ordinal)
+    && runtimeSource.Contains("if (SessionMarkIndex.Settled && !SessionMarkIndex.Ready)", StringComparison.Ordinal),
+    "late entries and rollback snapshots are only retried on a settled index with no pending hosts (and in bounded passes): no 256-entry full-table scan storm while unready, no attempt spent while unready, and a settled-but-not-ready command fails fast with a clear answer");
+Check(runtimeSource.Contains("SessionMarkCommandPolicy.QueuedLine(plan.EntryPoint)", StringComparison.Ordinal)
+    && runtimeSource.Contains("SessionMarkCommandPolicy.DroppedLine(command.Plan.EntryPoint, outcome)", StringComparison.Ordinal)
+    && !commandPolicySource.Contains("PostChatMessageLocaly", StringComparison.Ordinal),
+    "the waiting and dropped hints come from the local-only policy lines; no chat broadcast path exists for them");
+// --- 1.5.4 runtime fix (explicit zone): an explicit command issued before the index is ready is queued with the origin
+// zone id, the dimension it was issued on and the raw plan; the explicit number is resolved only once the same level is
+// ready, with the original dimension and the original Unknown/Ambiguous/cross-zone rules.
+var deferZoneQueue = new SessionMarkCommandQueue();
+var deferZonePlan = ParseOrThrow("NB ZONE_20", SessionMarkEntryPoint.Terminal);
+Check(deferZonePlan.ExplicitZoneNumber == 20
+    && deferZoneQueue.TryEnqueue(deferZonePlan, 11, 0, false, 0x61, 300f, out _, out bool deferZoneMerged)
+    && !deferZoneMerged && deferZoneQueue.Count == 1,
+    "an explicit-zone command is queued immediately with the origin zone id, dimension and raw plan (no zone table needed yet)");
+Check(deferZoneQueue.Poll(300.5f, 0x61, settled: false, ready: false, pendingHosts: 0, out _) == SessionMarkDeferredOutcome.Waiting
+    && deferZoneQueue.Count == 1,
+    "an explicit-zone command waits while the index (and possibly its zone table) is not ready");
+Check(deferZoneQueue.Poll(301f, 0x61, settled: true, ready: true, pendingHosts: 0, out SessionMarkDeferredCommand deferZoneRun)
+    == SessionMarkDeferredOutcome.Execute && deferZoneRun.ZoneId == 11 && deferZoneRun.Dimension == 0
+    && deferZoneRun.Plan.ExplicitZoneNumber == 20 && !deferZoneRun.CrossZone,
+    "when ready the explicit-zone command is released once with the captured origin zone id and the original dimension");
+var deferZoneCatalog = new List<SessionMarkZoneInfo>
+{
+    new(11, 0, "", 11, 0, 1), new(20, 0, "", 200, 0, 3), new(20, 0, "", 201, 1, 4),
+};
+Check(SessionMarkZones.Resolve(20, deferZoneCatalog, 0, out var deferZoneInfo, out _) == SessionMarkZoneStatus.Resolved
+    && deferZoneInfo.ZoneId == 200 && deferZoneInfo.DimensionIndex == 0
+    && SessionMarkZones.Resolve(20, deferZoneCatalog, 1, out var deferZoneInfoDim1, out _) == SessionMarkZoneStatus.Resolved
+    && deferZoneInfoDim1.ZoneId == 201 && deferZoneInfoDim1.DimensionIndex == 1,
+    "the explicit number resolves against the live table on the captured original dimension");
+var deferZoneMissingCatalog = new List<SessionMarkZoneInfo> { new(11, 0, "", 11, 0, 1) };
+Check(SessionMarkZones.Resolve(deferZoneRun.Plan.ExplicitZoneNumber, deferZoneMissingCatalog, deferZoneRun.Dimension, out _, out _) == SessionMarkZoneStatus.Unknown,
+    "a zone number missing from the live table after release resolves Unknown (the original zone is not widened to the origin)");
+var deferZoneAmbiguousCatalog = new List<SessionMarkZoneInfo>
+{
+    new(20, 0, "", 200, 0, 3), new(20, 0, "", 201, 0, 4),
+};
+Check(SessionMarkZones.Resolve(deferZoneRun.Plan.ExplicitZoneNumber, deferZoneAmbiguousCatalog, deferZoneRun.Dimension, out _, out _) == SessionMarkZoneStatus.Ambiguous,
+    "two same-number zones on the captured dimension resolve Ambiguous, never picking a lookalike");
+string deferZoneUnknownLine = SessionMarkOutput.ZoneUnresolved(SessionMarkEntryPoint.Terminal, SessionMarkZoneStatus.Unknown);
+string deferZoneAmbiguousLine = SessionMarkOutput.ZoneUnresolved(SessionMarkEntryPoint.Terminal, SessionMarkZoneStatus.Ambiguous);
+Check(!string.IsNullOrEmpty(deferZoneUnknownLine) && !deferZoneUnknownLine.Contains('\n')
+    && !string.IsNullOrEmpty(deferZoneAmbiguousLine) && !deferZoneAmbiguousLine.Contains('\n')
+    && SessionMarkOutput.ZoneUnresolved(SessionMarkEntryPoint.Chat, SessionMarkZoneStatus.Ambiguous) == null,
+    "Unknown and Ambiguous each answer the original single local terminal line and stay silent in chat");
+// Actual resolved flow on the real scan/dispatch types: only the captured zone's facility on the captured dimension is
+// marked once and shared once; the origin pack and another dimension stay untouched.
+var deferZoneSender = new NbTestMachine(0x201UL, 131UL, 0xFFF4UL);
+var deferZoneReceiver = new NbTestMachine(0x202UL, 131UL, 0xFFF5UL);
+SessionMarkInstanceIdentity.TryPickupReplicator(2601, 2, 78, out ulong deferZonePackKey, out ulong deferZonePackInstance);
+var deferZoneOriginPack = deferZoneSender.Add(new NbTestWorldInstance
+{
+    Id = "ZD:originPack", Kind = SessionMarkTargetKind.ResourcePack, Key = "AMMOPACK_A", DisplayName = "AMMO PACK",
+    Archetype = "AmmoPackPickup", FacilityKind = null, ZoneNumber = 11, ZoneId = 11, NodeId = 501, Dimension = 0,
+    Data = new SessionMarkItem(11, 11, 501, 0, deferZonePackKey, -1, deferZonePackInstance, SessionMarkIdentityKind.PickupReplicator),
+});
+ulong deferZone20Key = SessionMarkKeys.HashFirst("TERMINAL_20", "TERMINAL 20", null);
+var deferZone20Data = new SessionMarkItem(20, 200, 801, 0, deferZone20Key, -1, SessionMarkKeys.CombinePosition(40f, 0f, 40f), SessionMarkIdentityKind.PlacedBlock);
+var deferZone20Dim1Data = new SessionMarkItem(20, 200, 802, 1, deferZone20Key, -1, SessionMarkKeys.CombinePosition(41f, 0f, 41f), SessionMarkIdentityKind.PlacedBlock);
+var deferZone20 = deferZoneSender.Add(new NbTestWorldInstance
+{
+    Id = "ZD:term20", Kind = SessionMarkTargetKind.Terminal, Key = "TERMINAL_20", DisplayName = "TERMINAL 20",
+    Archetype = null, FacilityKind = null, ZoneNumber = 20, ZoneId = 200, NodeId = 801, Dimension = 0, Data = deferZone20Data,
+});
+var deferZone20Dim1 = deferZoneSender.Add(new NbTestWorldInstance
+{
+    Id = "ZD:term20d1", Kind = SessionMarkTargetKind.Terminal, Key = "TERMINAL_20", DisplayName = "TERMINAL 20",
+    Archetype = null, FacilityKind = null, ZoneNumber = 20, ZoneId = 200, NodeId = 802, Dimension = 1, Data = deferZone20Dim1Data,
+});
+var deferZoneRecv20 = deferZoneReceiver.Add(new NbTestWorldInstance
+{
+    Id = "ZD:recv20", Kind = SessionMarkTargetKind.Terminal, Key = "TERMINAL_20", DisplayName = "TERMINAL 20",
+    Archetype = null, FacilityKind = null, ZoneNumber = 20, ZoneId = 200, NodeId = 801, Dimension = 0, Data = deferZone20Data,
+});
+bool deferZoneCross = deferZoneInfo.ZoneId != deferZoneRun.ZoneId;
+var deferZoneSelected = deferZoneSender.ScanAndMark(deferZoneRun.Plan, deferZoneInfo.ZoneId, deferZoneInfo.DimensionIndex, deferZoneCross);
+Check(deferZoneCross && deferZoneSelected.Count == 1 && deferZoneSelected[0].Id == deferZone20Data.Id
+    && deferZone20.SessionHighlighted && deferZone20.HighlightCount == 1
+    && !deferZoneOriginPack.SessionHighlighted && !deferZone20Dim1.SessionHighlighted,
+    "the released explicit-zone command scans only the resolved zone on the captured dimension, once, cross-zone as before");
+int deferZoneShare = deferZoneSender.Link.Sent.Count;
+var deferZoneShareResult = deferZoneSender.Share(deferZoneSelected, new[] { new SessionMarkPeer(deferZoneReceiver.Id, true, deferZoneReceiver.Capability) });
+deferZoneReceiver.Link.Inbox.Enqueue((deferZoneSender.Id, deferZoneSender.Link.Sent[deferZoneShare].Payload));
+Check(deferZoneShareResult.DatagramsSent == 1 && deferZoneSender.Link.Sent.Count == deferZoneShare + 1
+    && deferZoneReceiver.Receive(NbRosterFor(deferZoneSender.Id)) == 1 && deferZoneReceiver.Applied == 1
+    && deferZoneRecv20.SessionHighlighted && deferZoneRecv20.HighlightCount == 1,
+    "the explicit-zone facility is sent and applied once on the receiver; no second send or duplicate application");
+Check(deferZoneQueue.Poll(302f, 0x61, settled: true, ready: true, pendingHosts: 0, out _) == SessionMarkDeferredOutcome.Waiting
+    && deferZoneQueue.Count == 0,
+    "the released explicit-zone command is gone from the queue: it never executes or sends twice");
+var deferZoneRefusedQueue = new SessionMarkCommandQueue();
+deferZoneRefusedQueue.TryEnqueue(deferZonePlan, 11, 0, false, 0x62, 50f, out _, out _);
+Check(deferZoneRefusedQueue.Poll(50.5f, 0x62, true, true, 0, out SessionMarkDeferredCommand deferZoneRefused) == SessionMarkDeferredOutcome.Execute
+    && SessionMarkZones.Resolve(deferZoneRefused.Plan.ExplicitZoneNumber, deferZoneMissingCatalog, deferZoneRefused.Dimension, out _, out _) != SessionMarkZoneStatus.Resolved
+    && SessionMarkZones.Resolve(deferZoneRefused.Plan.ExplicitZoneNumber, deferZoneAmbiguousCatalog, deferZoneRefused.Dimension, out _, out _) != SessionMarkZoneStatus.Resolved
+    && deferZoneRefusedQueue.Count == 0,
+    "a released explicit-zone command that resolves Unknown or Ambiguous has no target to scan or share");
+var deferZoneLevelQueue = new SessionMarkCommandQueue();
+deferZoneLevelQueue.TryEnqueue(deferZonePlan, 11, 0, false, 0x63, 60f, out _, out _);
+Check(deferZoneLevelQueue.Poll(61f, 0x64, settled: true, ready: true, pendingHosts: 0, out SessionMarkDeferredCommand deferZoneStale)
+    == SessionMarkDeferredOutcome.Stale && deferZoneStale.Plan.ExplicitZoneNumber == 20 && deferZoneLevelQueue.Count == 0
+    && deferZoneLevelQueue.Poll(62f, 0x64, true, true, 0, out _) == SessionMarkDeferredOutcome.Waiting,
+    "changing the level/run epoch cancels a waiting explicit-zone command: it never scans the next level's zone 20");
+var deferZoneMoveQueue = new SessionMarkCommandQueue();
+deferZoneMoveQueue.TryEnqueue(deferZonePlan, 11, 0, false, 0x65, 70f, out _, out _);
+var deferZoneView = new SessionMarkLocalView();
+deferZoneView.Sample(71f, 21, 1);
+Check(deferZoneMoveQueue.Poll(71.5f, 0x65, settled: true, ready: true, pendingHosts: 0, out SessionMarkDeferredCommand deferZoneMoved)
+    == SessionMarkDeferredOutcome.Execute && deferZoneMoved.Dimension == 0 && !deferZoneView.Contains(21, 0)
+    && SessionMarkZones.Resolve(deferZoneMoved.Plan.ExplicitZoneNumber, deferZoneCatalog, deferZoneMoved.Dimension, out var deferZoneMovedInfo, out _) == SessionMarkZoneStatus.Resolved
+    && deferZoneMovedInfo.ZoneId == 200,
+    "player movement during the wait never changes the explicit command's captured origin dimension or its resolved target");
+// Production-branch proof: -R first, then readiness gate, then explicit resolution; the released branch re-resolves the
+// explicit number with the captured original dimension and refuses Unknown/Ambiguous before RunScan/send.
+Match executeCheck = Regex.Match(runtimeSource, @"private static string Execute\([\s\S]*?\n    \}");
+int executeResetIndex = executeCheck.Success ? executeCheck.Value.IndexOf("if (plan.Reset)", StringComparison.Ordinal) : -1;
+int executeGateIndex = executeCheck.Success ? executeCheck.Value.IndexOf("if (!IndexReadyForCommand())", StringComparison.Ordinal) : -1;
+int executeExplicitIndex = executeCheck.Success ? executeCheck.Value.IndexOf("if (plan.ExplicitZoneNumber > 0)", StringComparison.Ordinal) : -1;
+Check(executeCheck.Success && executeResetIndex >= 0 && executeGateIndex > executeResetIndex && executeExplicitIndex > executeGateIndex
+    && executeCheck.Value.Contains("Defer(plan, target, dimension, crossZone: false)", StringComparison.Ordinal),
+    "production Execute keeps -R first, queues an unready command before any explicit-zone lookup, and resolves an explicit zone only on a ready index");
+Match runDeferredCheck = Regex.Match(runtimeSource, @"private static void RunDeferred\([\s\S]*?\n    \}");
+Check(runDeferredCheck.Success
+    && runDeferredCheck.Value.Contains("command.Plan.ExplicitZoneNumber > 0", StringComparison.Ordinal)
+    && runDeferredCheck.Value.Contains("SessionMarkZones.Resolve(command.Plan.ExplicitZoneNumber, zones, command.Dimension, out SessionMarkZoneInfo info, out _)", StringComparison.Ordinal)
+    && runDeferredCheck.Value.Contains("SessionMarkScanner.FindZone(liveZones, info.ZoneId)", StringComparison.Ordinal)
+    && runDeferredCheck.Value.Contains("crossZone = ZoneIdOf(target) != command.ZoneId;", StringComparison.Ordinal),
+    "production RunDeferred re-resolves the explicit number with the captured original dimension and compares it with the captured origin zone id for the cross-zone rule");
+int runDeferredUnresolvedIndex = runDeferredCheck.Success ? runDeferredCheck.Value.IndexOf("SessionMarkOutput.ZoneUnresolved(command.Plan.EntryPoint, zoneStatus)", StringComparison.Ordinal) : -1;
+int runDeferredScanIndex = runDeferredCheck.Success ? runDeferredCheck.Value.IndexOf("RunScan(command.Plan, target, dimension, crossZone)", StringComparison.Ordinal) : -1;
+Check(runDeferredUnresolvedIndex >= 0 && runDeferredScanIndex > runDeferredUnresolvedIndex
+    && runDeferredCheck.Value.Contains("return;", StringComparison.Ordinal),
+    "production RunDeferred returns the original Unknown/Ambiguous line before any scan or share when no target was resolved");
+
+// --- 1.5.4 dual-end simulation: receive-first, late registration, resend/reconnect/rollback/-R and zone/dimension.
+// Drives the real SessionMark* core types (dispatch, wire, store, match, lifecycle, parity, filters, zones) on both
+// ends with the recording link. The small registered/pending bookkeeping is test-side so these assertions stay
+// independent of the production index type names and survive its one integration pass.
+var nbA = new NbTestMachine(0xA1UL, 31UL, 0xAAA1UL);
+var nbB = new NbTestMachine(0xB2UL, 31UL, 0xBBB1UL);
+
+SessionMarkInstanceIdentity.TryPickupReplicator(1011, 2, 77, out ulong nbPackKey, out ulong nbPackInstance);
+ulong nbBoxIdentity = SessionMarkKeys.CombinePosition(12f, 3.5f, -4f);
+ulong nbTermIdentity = SessionMarkKeys.CombinePosition(5f, 1f, 2f);
+int nbSharedSlot = SessionMarkContainerSlot.Encode(1, 5);
+ulong nbBoxKeyHash = SessionMarkKeys.HashFirst(SessionMarkFacilityKind.Container, SessionMarkFacilityKind.Container, null);
+ulong nbTermKeyHash = SessionMarkKeys.HashFirst("TERMINAL_11", "TERMINAL 11", null);
+ulong nbKeyHash = SessionMarkKeys.Hash("KEY_RED_756");
+
+NbTestWorldInstance MakeNbPack(string localId) => new()
+{
+    Id = localId, Kind = SessionMarkTargetKind.ResourcePack, Key = "AMMOPACK_A", DisplayName = "AMMO PACK",
+    Archetype = "AmmoPackPickup", FacilityKind = null, ZoneNumber = 11, ZoneId = 11, NodeId = 501, Dimension = 0,
+    Data = new SessionMarkItem(11, 11, 501, 0, nbPackKey, -1, nbPackInstance, SessionMarkIdentityKind.PickupReplicator),
+};
+NbTestWorldInstance MakeNbBox(string localId) => new()
+{
+    Id = localId, Kind = SessionMarkTargetKind.ResourceContainer, Key = SessionMarkFacilityKind.Container,
+    DisplayName = SessionMarkFacilityKind.Container, Archetype = null, FacilityKind = SessionMarkFacilityKind.Container,
+    ZoneNumber = 11, ZoneId = 11, NodeId = 502, Dimension = 0,
+    Data = new SessionMarkItem(11, 11, 502, 0, nbBoxKeyHash, -1, nbBoxIdentity, SessionMarkIdentityKind.PlacedBlock),
+};
+NbTestWorldInstance MakeNbTerminal(string localId) => new()
+{
+    Id = localId, Kind = SessionMarkTargetKind.Terminal, Key = "TERMINAL_11", DisplayName = "TERMINAL 11",
+    Archetype = null, FacilityKind = null, ZoneNumber = 11, ZoneId = 11, NodeId = 503, Dimension = 0,
+    Data = new SessionMarkItem(11, 11, 503, 0, nbTermKeyHash, -1, nbTermIdentity, SessionMarkIdentityKind.PlacedBlock),
+};
+NbTestWorldInstance MakeNbKey(string localId) => new()
+{
+    Id = localId, Kind = SessionMarkTargetKind.KeyItem, Key = "KEY_RED_756", DisplayName = "KEYCARD",
+    Archetype = "CarryItemPickup_Core", FacilityKind = null, ZoneNumber = 11, ZoneId = 11, NodeId = 502, Dimension = 0,
+    Data = new SessionMarkItem(11, 11, 502, 0, nbKeyHash, nbSharedSlot, nbBoxIdentity, SessionMarkIdentityKind.ContainerSlot),
+};
+
+var nbAPack = nbA.Add(MakeNbPack("A:pack"));
+var nbABox = nbA.Add(MakeNbBox("A:box"));
+var nbATerminal = nbA.Add(MakeNbTerminal("A:terminal"));
+var nbAKey = nbA.Add(MakeNbKey("A:key"));
+nbABox.Discovered = true;
+SessionMarkIdentityKind nbLocalKindA = SessionMarkInstanceIdentity.Decide(true, -1, nbBoxIdentity, 0UL, nbBoxIdentity, 1, out int nbLocalSlotA, out ulong nbLocalInstA);
+var nbALocal = nbA.Add(new NbTestWorldInstance
+{
+    Id = "A:key-local", Kind = SessionMarkTargetKind.KeyItem, Key = "KEY_RED_756", DisplayName = "KEYCARD",
+    Archetype = "CarryItemPickup_Core", FacilityKind = null, ZoneNumber = 11, ZoneId = 11, NodeId = 502, Dimension = 0,
+    IdentifiedForSharing = false,
+    Data = new SessionMarkItem(11, 11, 502, 0, nbKeyHash, nbLocalSlotA, nbLocalInstA, nbLocalKindA),
+});
+Check(nbLocalKindA == SessionMarkIdentityKind.LocalInstance && !nbALocal.Data.IsIdentified,
+    "a boxed copy with no provable serialized slot builds a local-only identity that never travels");
+Check(SessionMarkFilters.Classify(new SessionMarkItemFacts(false, true, false, "AMMOPACK_A", "AMMO PACK", "AmmoPackPickup")) == SessionMarkCategory.ResourcePack
+    && SessionMarkFilters.Classify(new SessionMarkItemFacts(false, false, true, "KEY_RED_756", "KEYCARD", "CarryItemPickup_Core")) == SessionMarkCategory.KeyItem,
+    "dual-end resource pack and key fixtures classify through the real category rules");
+
+var nbBarePlan = ParseOrThrow("NB", SessionMarkEntryPoint.Terminal);
+var nbSendRoster = new[]
+{
+    new SessionMarkPeer(nbB.Id, true, nbB.Capability),
+    new SessionMarkPeer(0x3333UL, true, null),
+    new SessionMarkPeer(0x4444UL, true, "other1:0000000000004444:0000000000000001"),
+    new SessionMarkPeer(nbA.Id, true, SessionMarkCapability.Format(nbA.Id, 5UL)),
+    new SessionMarkPeer(0x5555UL, false, SessionMarkCapability.Format(0x5555UL, 9UL)),
+};
+var nbAllSelected = nbA.ScanAndMark(nbBarePlan, 11, 0, false);
+Check(nbAllSelected.Count == 5, "bare NB selects the four shared kinds plus the local-only boxed copy (" + nbAllSelected.Count + ")");
+int nbShareStart = nbA.Link.Sent.Count;
+var nbAllShare = nbA.Share(nbAllSelected, nbSendRoster);
+byte[] nbAllPayload = nbA.Link.Sent[^1].Payload;
+Check(nbAllShare.PeersConsidered == 5 && nbAllShare.PeersAddressed == 1 && nbAllShare.DatagramsSent == 1
+    && nbA.Link.Sent.Count == nbShareStart + 1 && nbA.Link.Sent[^1].Peer == nbB.Id,
+    "send filtering addresses only the compatible in-session peer once: " + nbAllShare.PeersAddressed + "/" + nbAllShare.DatagramsSent);
+Check(SessionMarkWire.TryDecode(nbAllPayload, nbAllPayload.Length, out SessionMarkPacket nbAllPacket) && nbAllPacket.Items.Length == 4,
+    "the wire carries the four identified entries and excludes the local-only copy");
+Check(nbAllPacket.Items.Count(i => i.Kind == SessionMarkIdentityKind.PickupReplicator) == 1
+    && nbAllPacket.Items.Count(i => i.Kind == SessionMarkIdentityKind.ContainerSlot) == 1
+    && nbAllPacket.Items.Count(i => i.Kind == SessionMarkIdentityKind.PlacedBlock) == 2,
+    "resource pack (PickupReplicator), box body and terminal (PlacedBlock) and key (ContainerSlot) keep their wire kinds");
+Check(SessionMarkWire.Version == 3, "the wire version stays 3 so an older peer still decodes the same datagram");
+Check(!nbAllPacket.Items.Any(i => i.Kind == SessionMarkIdentityKind.LocalInstance), "no local-only identity ever reaches the wire");
+
+var nbResPlan = ParseOrThrow("NB RES", SessionMarkEntryPoint.Terminal);
+var nbResSelected = nbA.Scan(nbResPlan, 11, 0, false);
+Check(nbResSelected.Count == 1 && nbResSelected[0].Kind == SessionMarkIdentityKind.PickupReplicator, "NB RES selects only the resource pack among the four kinds");
+int nbResStart = nbA.Link.Sent.Count;
+var nbResShare = nbA.Share(nbResSelected, nbSendRoster);
+Check(nbResShare.DatagramsSent == 1 && nbA.Link.Sent.Count == nbResStart + 1
+    && SessionMarkWire.TryDecode(nbA.Link.Sent[nbResStart].Payload, nbA.Link.Sent[nbResStart].Payload.Length, out SessionMarkPacket nbResPacket)
+    && nbResPacket.Items.Length == 1 && nbResPacket.Items[0].Id == nbAPack.Data.Id,
+    "a filtered command sends only its selected identified entry");
+
+// Frozen 1.5.3 datagram (v3, Replicator): the old serializer's bytes must still decode and resolve field-for-field.
+byte[] nbLegacyWire = Convert.FromHexString("494D50534D420301887766554433221101FFEEDDCCBBAA9907000000000001000100000001000B000B000000F50100000000FFFF08070605040302010011223344556677");
+SessionMarkPacket nbLegacyPacket = null;
+bool nbLegacyDecoded = nbLegacyWire.Length == SessionMarkWire.LengthFor(1) && SessionMarkWire.TryDecode(nbLegacyWire, nbLegacyWire.Length, out nbLegacyPacket);
+Check(nbLegacyDecoded && nbLegacyPacket.Sender == 0x1122334455667788UL && nbLegacyPacket.RecipientNonce == 0x99AABBCCDDEEFF01UL
+    && nbLegacyPacket.Sequence == 7U && nbLegacyPacket.Items.Length == 1
+    && nbLegacyPacket.Items[0].ZoneId == 11 && nbLegacyPacket.Items[0].NodeId == 501
+    && nbLegacyPacket.Items[0].KeyHash == 0x0102030405060708UL && nbLegacyPacket.Items[0].Slot == -1
+    && nbLegacyPacket.Items[0].Instance == 0x7766554433221100UL && nbLegacyPacket.Items[0].Kind == SessionMarkIdentityKind.Replicator,
+    "a frozen 1.5.3 wire datagram still decodes field-for-field");
+Check(SessionMarkMatch.Accepts(nbLegacyPacket.Items[0], new SessionMarkMatchFacts(true, true, 501, true, 11, 0, 0x0102030405060708UL,
+    SessionMarkIdentityKind.Replicator, -1, 0x7766554433221100UL, false)),
+    "the frozen legacy entry resolves on the receiver through the unchanged match rule");
+
+// Receive-first: the packet arrives before any receiver instance exists.
+var nbRosterA = new[] { new SessionMarkPeer(nbA.Id, true, SessionMarkCapability.Format(nbA.Id, 1UL)) };
+nbB.Link.Inbox.Enqueue((nbA.Id, nbAllPayload));
+Check(nbB.Receive(nbRosterA) == 1 && nbB.Applied == 0 && nbB.Pending.Count == 4 && nbB.Store.Count == 4,
+    "receive-first: the packet is kept pending before the receiver registered any instance, with no ghost highlight");
+var nbBPack = MakeNbPack("B:pack");
+var nbBBox = MakeNbBox("B:box");
+var nbBTerminal = MakeNbTerminal("B:terminal");
+var nbBKey = MakeNbKey("B:key");
+var nbBInstances = new[] { nbBPack, nbBBox, nbBTerminal, nbBKey };
+var nbLateResolved = new[] { nbB.Register(nbBKey), nbB.Register(nbBBox), nbB.Register(nbBTerminal), nbB.Register(nbBPack) };
+Check(nbLateResolved.All(list => list.Count == 1) && nbB.Pending.Count == 0
+    && nbB.Store.Count == 4 && nbB.Applied == 4
+    && nbBInstances.All(i => i.SessionHighlighted && i.HighlightCount == 1) && nbBInstances.Sum(i => i.HighlightCount) == 4,
+    "late registration of key, box, terminal and pack resolves each pending entry exactly once: no miss (4/4), no duplicate");
+nbB.Link.Inbox.Enqueue((nbA.Id, nbAllPayload));
+Check(nbB.Receive(nbRosterA) == 0 && nbB.Applied == 4 && nbBInstances.All(i => i.HighlightCount == 1),
+    "a duplicate datagram of the same sequence is refused by the gate and adds no highlight");
+nbA.Share(nbAllSelected, nbSendRoster);
+nbB.Link.Inbox.Enqueue((nbA.Id, nbA.Link.Sent[^1].Payload));
+Check(nbB.Receive(nbRosterA) == 1 && nbB.Duplicates == 4 && nbB.Applied == 4
+    && nbB.Store.Count == 4 && nbBInstances.All(i => i.HighlightCount == 1),
+    "a repeated command scan runs a new sequence; its four already-known entries count as duplicate and are never applied twice");
+
+SessionMarkIdentityKind nbLocalKindB = SessionMarkInstanceIdentity.Decide(true, -1, nbBoxIdentity, 0UL, nbBoxIdentity, 0, out int nbLocalSlotB, out ulong nbLocalInstB);
+var nbBLocalData = new SessionMarkItem(11, 11, 502, 0, nbKeyHash, nbLocalSlotB, nbLocalInstB, nbLocalKindB);
+Check(nbLocalKindB == SessionMarkIdentityKind.LocalInstance && nbALocal.Data.Id != nbBLocalData.Id
+    && !nbALocal.Data.IsIdentified && !nbBLocalData.IsIdentified,
+    "the two ends give the same boxed copy different local-only identities and neither may travel");
+Check(SessionMarkMatch.Accepts(nbAKey.Data, nbBKey.Facts()),
+    "the shared ContainerSlot identity resolves on the other end even though the local ordinals/handles differ");
+Check(!SessionMarkMatch.Accepts(nbALocal.Data, nbBKey.Facts())
+    && !SessionMarkMatch.Accepts(nbAKey.Data, new SessionMarkMatchFacts(true, true, 502, true, 11, 0, nbKeyHash, nbLocalKindB, nbLocalSlotB, nbLocalInstB, true)),
+    "a local-only identity never resolves against the other machine's shared or local key");
+
+// Per-entry exception isolation: one throwing resolver loses only that entry; the rest of the batch applies.
+var nbC = new NbTestMachine(0xC1UL, 41UL, 0xCCC1UL);
+var nbD = new NbTestMachine(0xD2UL, 41UL, 0xDDD1UL);
+var nbDPack = nbD.Add(MakeNbPack("D:pack"));
+var nbDBox = nbD.Add(MakeNbBox("D:box"));
+var nbDTerminal = nbD.Add(MakeNbTerminal("D:terminal"));
+var nbDKey = nbD.Add(MakeNbKey("D:key"));
+nbDPack.ThrowOnResolve = true;
+var nbDInstances = new[] { nbDPack, nbDBox, nbDTerminal, nbDKey };
+var nbCShare = nbC.Link.Sent.Count;
+nbC.Share(nbAllSelected, new[] { new SessionMarkPeer(nbD.Id, true, nbD.Capability) });
+nbD.Link.Inbox.Enqueue((nbC.Id, nbC.Link.Sent[nbCShare].Payload));
+Check(nbD.Receive(NbRosterFor(nbC.Id)) == 1 && nbD.Applied == 3 && nbD.Threw == 1
+    && nbDInstances.Count(i => i.SessionHighlighted) == 3 && !nbDPack.SessionHighlighted
+    && nbD.Store.Count == 3 && !nbD.Store.Contains(nbDPack.Data.Id),
+    "one entry whose resolver throws is isolated: the other three apply and the failed entry leaves no ghost");
+nbDPack.ThrowOnResolve = false;
+int nbDShare = nbC.Link.Sent.Count;
+nbC.Share(nbAllSelected, new[] { new SessionMarkPeer(nbD.Id, true, nbD.Capability) });
+nbD.Link.Inbox.Enqueue((nbC.Id, nbC.Link.Sent[nbDShare].Payload));
+Check(nbD.Receive(NbRosterFor(nbC.Id)) == 1 && nbD.Applied == 4 && nbD.Duplicates == 3
+    && nbD.Store.Count == 4 && nbDInstances.All(i => i.SessionHighlighted && i.HighlightCount == 1),
+    "a later sequence recovers the failed entry once: three duplicates plus one applied");
+
+// ExactlyOne: two candidates matching one entry are refused, never guessed.
+var nbAmb = new NbTestMachine(0xE3UL, 51UL, 0xEEE1UL);
+var nbAmbFirst = nbAmb.Add(MakeNbTerminal("Amb:terminal:1"));
+var nbAmbSecond = nbAmb.Add(MakeNbTerminal("Amb:terminal:2"));
+var nbCAmbStart = nbC.Link.Sent.Count;
+nbC.Share(new[] { nbATerminal.Data }, new[] { new SessionMarkPeer(nbAmb.Id, true, nbAmb.Capability) });
+nbAmb.Link.Inbox.Enqueue((nbC.Id, nbC.Link.Sent[nbCAmbStart].Payload));
+Check(nbAmb.Receive(NbRosterFor(nbC.Id)) == 1 && nbAmb.Applied == 0 && nbAmb.Ambiguous >= 1 && nbAmb.Pending.Count == 1
+    && !nbAmbFirst.SessionHighlighted && !nbAmbSecond.SessionHighlighted,
+    "two lookalike candidates make the entry ambiguous: ExactlyOne refuses it and nothing is lit");
+nbAmb.World.Remove(nbAmbSecond);
+Check(nbAmb.RetryPending().Count == 1 && nbAmb.Applied == 1 && nbAmbFirst.SessionHighlighted && nbAmbFirst.HighlightCount == 1,
+    "once exactly one candidate remains the pending entry resolves once");
+
+// Reconnect: rotate + drop pending; an old packet is refused and late objects cannot resurrect the old record.
+var nbRejoin = new NbTestMachine(0xF4UL, 61UL, 0xFFF1UL);
+int nbRejoinShare = nbA.Link.Sent.Count;
+nbA.Share(nbAllSelected, new[] { new SessionMarkPeer(nbRejoin.Id, true, nbRejoin.Capability) });
+byte[] nbOldRejoinPayload = nbA.Link.Sent[nbRejoinShare].Payload;
+nbRejoin.Link.Inbox.Enqueue((nbA.Id, nbOldRejoinPayload));
+nbRejoin.Receive(nbRosterA);
+Check(nbRejoin.Pending.Count == 4 && nbRejoin.Applied == 0, "the pre-reconnect packet is pending at the receiver");
+nbRejoin.RotateAndDropPending();
+nbRejoin.Link.Inbox.Enqueue((nbA.Id, nbOldRejoinPayload));
+Check(nbRejoin.Receive(nbRosterA) == 0 && nbRejoin.PendingDropped == 4,
+    "a reconnect rotates the nonce and drops the pending scan: the old packet is refused");
+var nbRejoinInstances = new[] { MakeNbPack("Rj:pack"), MakeNbBox("Rj:box"), MakeNbTerminal("Rj:terminal"), MakeNbKey("Rj:key") };
+var nbRejoinLate = nbRejoinInstances.Select(i => nbRejoin.Register(i)).ToList();
+Check(nbRejoinLate.All(list => list.Count == 0) && nbRejoinInstances.All(i => !i.SessionHighlighted && i.HighlightCount == 0) && nbRejoin.Pending.Count == 0,
+    "a late object registered after the reconnect never resurrects the dropped record");
+int nbRejoinFresh = nbA.Link.Sent.Count;
+nbA.Share(nbAllSelected, new[] { new SessionMarkPeer(nbRejoin.Id, true, nbRejoin.Capability) });
+nbRejoin.Link.Inbox.Enqueue((nbA.Id, nbA.Link.Sent[nbRejoinFresh].Payload));
+Check(nbRejoin.Receive(nbRosterA) == 1 && nbRejoin.Applied == 4 && nbRejoinInstances.All(i => i.SessionHighlighted && i.HighlightCount == 1),
+    "after the reconnect the fresh packet is accepted and resolves the now-registered instances once");
+
+// Previous expedition: a packet of the run before can never light anything in the new one.
+var nbNextRun = new NbTestMachine(0x151UL, 62UL, 0x1111UL);
+int nbRunShare = nbA.Link.Sent.Count;
+nbA.Share(nbAllSelected, new[] { new SessionMarkPeer(nbNextRun.Id, true, nbNextRun.Capability) });
+byte[] nbOldRunPayload = nbA.Link.Sent[nbRunShare].Payload;
+nbNextRun.Link.Inbox.Enqueue((nbA.Id, nbOldRunPayload));
+nbNextRun.Receive(nbRosterA);
+nbNextRun.BeginNewExpedition(63UL);
+Check(nbNextRun.Store.SessionToken == 63UL && nbNextRun.Pending.Count == 0 && nbNextRun.Store.Count == 0
+    && !nbNextRun.Store.AddRemote(62UL, nbATerminal.Data),
+    "a new expedition resets the run token and drops the pending scan of the previous run");
+nbNextRun.Link.Inbox.Enqueue((nbA.Id, nbOldRunPayload));
+var nbNextRunInstances = new[] { MakeNbPack("Nr:pack"), MakeNbBox("Nr:box"), MakeNbTerminal("Nr:terminal"), MakeNbKey("Nr:key") };
+var nbNextRunLate = nbNextRunInstances.Select(i => nbNextRun.Register(i)).ToList();
+Check(nbNextRun.Receive(nbRosterA) == 0 && nbNextRunLate.All(list => list.Count == 0)
+    && nbNextRunInstances.All(i => !i.SessionHighlighted && i.HighlightCount == 0),
+    "the old run's packet is refused and late registration in the new run does not resurrect it");
+int nbNextRunFresh = nbA.Link.Sent.Count;
+nbA.Share(nbAllSelected, new[] { new SessionMarkPeer(nbNextRun.Id, true, nbNextRun.Capability) });
+nbNextRun.Link.Inbox.Enqueue((nbA.Id, nbA.Link.Sent[nbNextRunFresh].Payload));
+Check(nbNextRun.Receive(nbRosterA) == 1 && nbNextRun.Applied == 4 && nbNextRunInstances.All(i => i.SessionHighlighted && i.HighlightCount == 1),
+    "a packet of the new run applies normally and only once");
+
+// Rollback: restore only what still exists; old in-flight packets and late objects cannot resurrect the rest.
+var nbRoll = new NbTestMachine(0x161UL, 71UL, 0x6661UL);
+var nbRollPack = nbRoll.Add(MakeNbPack("Roll:pack"));
+var nbRollBox = nbRoll.Add(MakeNbBox("Roll:box"));
+var nbRollTerminal = nbRoll.Add(MakeNbTerminal("Roll:terminal"));
+var nbRollKey = nbRoll.Add(MakeNbKey("Roll:key"));
+var nbRollInstances = new[] { nbRollPack, nbRollBox, nbRollTerminal, nbRollKey };
+int nbRollShare = nbA.Link.Sent.Count;
+nbA.Share(nbAllSelected, new[] { new SessionMarkPeer(nbRoll.Id, true, nbRoll.Capability) });
+nbRoll.Link.Inbox.Enqueue((nbA.Id, nbA.Link.Sent[nbRollShare].Payload));
+Check(nbRoll.Receive(nbRosterA) == 1 && nbRoll.Applied == 4 && nbRollInstances.All(i => i.SessionHighlighted && i.HighlightCount == 1),
+    "the receiver has all four marks before the checkpoint is captured");
+nbRoll.Capture(0);
+int nbRollSecond = nbA.Link.Sent.Count;
+nbA.Share(nbAllSelected, new[] { new SessionMarkPeer(nbRoll.Id, true, nbRoll.Capability) });
+byte[] nbRollInFlight = nbA.Link.Sent[nbRollSecond].Payload;
+Check(nbRoll.Store.Recall(0) is { Length: 4 }, "the checkpoint captured all four marks");
+nbRollKey.Exists = false;
+nbRoll.Rollback(0);
+Check(nbRoll.Store.Count == 3 && nbRoll.Pending.Count == 0
+    && nbRollPack.SessionHighlighted && nbRollBox.SessionHighlighted && nbRollTerminal.SessionHighlighted
+    && !nbRollKey.SessionHighlighted && nbRollKey.HighlightCount == 1
+    && nbRollPack.HighlightCount == 2 && nbRollBox.HighlightCount == 2 && nbRollTerminal.HighlightCount == 2,
+    "rollback restores only the snapshot entries that still resolve and drops an item that is not there yet");
+nbRoll.Register(nbRollKey);
+Check(!nbRollKey.SessionHighlighted && nbRollKey.HighlightCount == 1 && nbRoll.Pending.Count == 0,
+    "a late object after rollback never resurrects its pre-rollback record or is queued as pending");
+nbRoll.Link.Inbox.Enqueue((nbA.Id, nbRollInFlight));
+Check(nbRoll.Receive(nbRosterA) == 0, "a packet in flight before rollback is refused after the nonce rotation");
+int nbRollFresh = nbA.Link.Sent.Count;
+nbA.Share(nbAllSelected, new[] { new SessionMarkPeer(nbRoll.Id, true, nbRoll.Capability) });
+nbRoll.Link.Inbox.Enqueue((nbA.Id, nbA.Link.Sent[nbRollFresh].Payload));
+Check(nbRoll.Receive(nbRosterA) == 1 && nbRoll.Store.Count == 4 && nbRoll.Duplicates == 3
+    && nbRollKey.SessionHighlighted && nbRollKey.HighlightCount == 2
+    && nbRollPack.HighlightCount == 2 && nbRollBox.HighlightCount == 2 && nbRollTerminal.HighlightCount == 2,
+    "only a fresh scan after rollback restores the missing key once; the other three stay single marks");
+nbRoll.Rollback(1);
+Check(nbRoll.Store.Count == 0 && nbRoll.Store.Recall(1) == null && nbRollInstances.All(i => !i.SessionHighlighted),
+    "a rollback to a buffer this run never captured clears every mark");
+
+// NB -R: clears current marks and pending, leaves the captured snapshot untouched, rotates the nonce.
+var nbReset = new NbTestMachine(0x171UL, 81UL, 0x7771UL);
+var nbResetInstances = new[] { nbReset.Add(MakeNbPack("Rst:pack")), nbReset.Add(MakeNbBox("Rst:box")), nbReset.Add(MakeNbTerminal("Rst:terminal")), nbReset.Add(MakeNbKey("Rst:key")) };
+foreach (var resetInstance in nbResetInstances) resetInstance.Discovered = true;
+int nbResetShare = nbA.Link.Sent.Count;
+nbA.Share(nbAllSelected, new[] { new SessionMarkPeer(nbReset.Id, true, nbReset.Capability) });
+nbReset.Link.Inbox.Enqueue((nbA.Id, nbA.Link.Sent[nbResetShare].Payload));
+Check(nbReset.Receive(nbRosterA) == 1 && nbReset.Applied == 4, "the reset receiver first applies the four-entry scan");
+nbReset.Capture(0);
+SessionMarkInstanceIdentity.TryPickupReplicator(1012, 2, 78, out ulong nbExtraKey, out ulong nbExtraInstance);
+var nbExtraPack = new SessionMarkItem(11, 11, 504, 0, nbExtraKey, -1, nbExtraInstance, SessionMarkIdentityKind.PickupReplicator);
+int nbResetExtraShare = nbA.Link.Sent.Count;
+nbA.Share(new[] { nbExtraPack }, new[] { new SessionMarkPeer(nbReset.Id, true, nbReset.Capability) });
+byte[] nbResetOldPayload = nbA.Link.Sent[nbResetExtraShare].Payload;
+nbReset.Link.Inbox.Enqueue((nbA.Id, nbResetOldPayload));
+Check(nbReset.Receive(nbRosterA) == 1 && nbReset.Pending.Count == 1 && nbReset.Store.Count == 5,
+    "a received entry whose item is not registered yet stays pending before -R");
+nbReset.ResetMarks();
+Check(nbReset.Store.Count == 0 && nbReset.Pending.Count == 0 && nbReset.PendingDropped >= 1
+    && nbReset.Store.Recall(0) is { Length: 4 }
+    && nbResetInstances.All(i => !i.SessionHighlighted && i.Discovered),
+    "-R clears the current marks and the pending scan, keeps the captured snapshot, and never touches discovery flags");
+var nbResetLate = MakeNbPack("Rst:late-pack");
+nbResetLate.NodeId = 504;
+nbResetLate.Data = nbExtraPack;
+var nbResetLateResolved = nbReset.Register(nbResetLate);
+Check(nbResetLateResolved.Count == 0 && !nbResetLate.SessionHighlighted && nbResetLate.HighlightCount == 0,
+    "a late object registered after -R never resurrects the cleared pending record");
+nbReset.Link.Inbox.Enqueue((nbA.Id, nbResetOldPayload));
+Check(nbReset.Receive(nbRosterA) == 0, "an in-flight packet from before -R is refused after the nonce rotation");
+int nbResetFresh = nbA.Link.Sent.Count;
+var nbResetFreshItems = new List<SessionMarkItem> { nbAllPacket.Items[0], nbAllPacket.Items[1], nbAllPacket.Items[2], nbAllPacket.Items[3], nbExtraPack };
+nbResetFreshItems = nbAllSelected.Take(4).Append(nbExtraPack).ToList();
+nbA.Share(nbResetFreshItems, new[] { new SessionMarkPeer(nbReset.Id, true, nbReset.Capability) });
+nbReset.Link.Inbox.Enqueue((nbA.Id, nbA.Link.Sent[nbResetFresh].Payload));
+Check(nbReset.Receive(nbRosterA) == 1 && nbReset.Store.Count == 5 && nbReset.Applied == 9
+    && nbResetInstances.All(i => i.SessionHighlighted && i.HighlightCount == 2)
+    && nbResetLate.SessionHighlighted && nbResetLate.HighlightCount == 1,
+    "-R accepts a fresh scan again: four marks return once and the late pack applies once");
+
+// Zone and dimension partition: an explicit other-zone query answers only matching-zone facilities; the same node
+// on another dimension or another zone id is refused at the receiver.
+var nbZoneSender = new NbTestMachine(0x181UL, 91UL, 0x8881UL);
+var nbZoneReceiver = new NbTestMachine(0x191UL, 91UL, 0x9991UL);
+ulong nbZone12Position = SessionMarkKeys.CombinePosition(30f, 0f, 30f);
+ulong nbZone12KeyHash = SessionMarkKeys.HashFirst("TERMINAL_12", "TERMINAL 12", null);
+SessionMarkItem MakeZone12Data() => new(12, 12, 601, 0, nbZone12KeyHash, -1, nbZone12Position, SessionMarkIdentityKind.PlacedBlock);
+SessionMarkItem MakeZone11Dim1Data() => new(11, 11, 602, 1, nbTermKeyHash, -1, SessionMarkKeys.CombinePosition(31f, 0f, 31f), SessionMarkIdentityKind.PlacedBlock);
+NbTestWorldInstance MakeZoneFacility(string localId, int zoneNumber, int zoneId, int node, int dim, string key, SessionMarkItem data) => new()
+{
+    Id = localId, Kind = SessionMarkTargetKind.Terminal, Key = key,
+    DisplayName = key, Archetype = null, FacilityKind = null,
+    ZoneNumber = zoneNumber, ZoneId = zoneId, NodeId = node, Dimension = dim,
+    Data = data,
+};
+var nbZoneSenderBox = nbZoneSender.Add(MakeZoneFacility("ZS:term12", 12, 12, 601, 0, "TERMINAL 12", MakeZone12Data()));
+var nbZoneSenderDim1 = nbZoneSender.Add(MakeZoneFacility("ZS:term11d1", 11, 11, 602, 1, "TERMINAL 11", MakeZone11Dim1Data()));
+var nbZoneSenderPack = nbZoneSender.Add(MakeNbPack("ZS:pack"));
+var nbZoneReceiverBox = nbZoneReceiver.Add(MakeZoneFacility("ZR:term12", 12, 12, 601, 0, "TERMINAL 12", MakeZone12Data()));
+var nbZoneReceiverDim1 = nbZoneReceiver.Add(MakeZoneFacility("ZR:term11d1", 11, 11, 602, 1, "TERMINAL 11", MakeZone11Dim1Data()));
+var nbZoneReceiverPack = nbZoneReceiver.Add(MakeNbPack("ZR:pack"));
+var nbZoneCatalog = new List<SessionMarkZoneInfo>
+{
+    new(11, 0, "", 11, 0, 1), new(12, 0, "", 12, 0, 2), new(20, 0, "", 200, 0, 3),
+    new(20, 0, "", 201, 1, 3), new(21, 0, "", 210, 1, 4),
+};
+Check(SessionMarkZones.Resolve(20, nbZoneCatalog, 0, out var nbZone20Dim0, out _) == SessionMarkZoneStatus.Resolved
+    && nbZone20Dim0.ZoneId == 200 && nbZone20Dim0.DimensionIndex == 0
+    && SessionMarkZones.Resolve(20, nbZoneCatalog, 1, out var nbZone20Dim1, out _) == SessionMarkZoneStatus.Resolved
+    && nbZone20Dim1.ZoneId == 201 && nbZone20Dim1.DimensionIndex == 1
+    && SessionMarkZones.Resolve(20, nbZoneCatalog, 2, out _, out _) == SessionMarkZoneStatus.Ambiguous,
+    "a zone number reused across dimensions resolves by the origin dimension and refuses from a third dimension");
+var nbZone12Plan = ParseOrThrow("NB ZONE_12", SessionMarkEntryPoint.Terminal);
+Check(nbZone12Plan.ExplicitZoneNumber == 12
+    && SessionMarkZones.Resolve(12, nbZoneCatalog, 0, out var nbZone12Info, out _) == SessionMarkZoneStatus.Resolved
+    && nbZone12Info.ZoneId == 12 && nbZone12Info.DimensionIndex == 0
+    && SessionMarkZones.IsInZone(nbZone12Info, 12, 0) && !SessionMarkZones.IsInZone(nbZone12Info, 11, 1),
+    "ZONE_12 resolves to the zone id 12 on dimension 0 and never matches the other zone/dimension");
+var nbZoneSelected = nbZoneSender.Scan(nbZone12Plan, 12, 0, crossZone: true);
+Check(nbZoneSelected.Count == 1 && nbZoneSelected[0].ZoneId == 12 && nbZoneSelected[0].DimensionIndex == 0,
+    "an explicit other-zone query selects the queried zone's facility only, not another zone, another floor or items");
+int nbZoneShare = nbZoneSender.Link.Sent.Count;
+nbZoneSender.Share(nbZoneSelected, new[] { new SessionMarkPeer(nbZoneReceiver.Id, true, nbZoneReceiver.Capability) });
+nbZoneReceiver.Link.Inbox.Enqueue((nbZoneSender.Id, nbZoneSender.Link.Sent[nbZoneShare].Payload));
+Check(nbZoneReceiver.Receive(NbRosterFor(nbZoneSender.Id)) == 1 && nbZoneReceiverBox.SessionHighlighted
+    && !nbZoneReceiverDim1.SessionHighlighted && !nbZoneReceiverPack.SessionHighlighted,
+    "the other-zone facility applies only to the receiver instance of that zone and dimension");
+var nbZoneView = new SessionMarkLocalView();
+nbZoneView.Sample(1f, 11, 0);
+Check(nbZoneView.Contains(11, 0) && !nbZoneView.Contains(12, 0) && !nbZoneView.Contains(11, 1),
+    "the local view hides the other-zone and other-dimension mark until the player enters that scope");
+nbZoneView.Sample(2f, 12, 0);
+Check(nbZoneView.Contains(12, 0) && !nbZoneView.Contains(11, 0), "entering zone 12 on dimension 0 shows that mark");
+var nbZone11Entry = new SessionMarkItem(11, 11, 602, 0, nbTermKeyHash, -1, nbTermIdentity, SessionMarkIdentityKind.PlacedBlock);
+Check(!SessionMarkMatch.Accepts(nbZone11Entry, new SessionMarkMatchFacts(true, true, 602, true, 11, 1, nbTermKeyHash, SessionMarkIdentityKind.PlacedBlock, -1, nbTermIdentity, false)),
+    "the same zone id on another dimension never matches");
+Check(!SessionMarkMatch.Accepts(nbZone11Entry, new SessionMarkMatchFacts(true, true, 602, true, 12, 0, nbTermKeyHash, SessionMarkIdentityKind.PlacedBlock, -1, nbTermIdentity, false)),
+    "another zone id never matches even on the same node coordinate");
+
+// Sharing switch: off removes received-only marks and pending entries without touching local marks or discovery;
+// on again takes a fresh nonce and accepts only fresh packets.
+var nbToggle = new NbTestMachine(0x1A1UL, 101UL, 0xAAAA1UL);
+var nbTogglePack = nbToggle.Add(MakeNbPack("Tg:pack"));
+var nbToggleBox = nbToggle.Add(MakeNbBox("Tg:box"));
+nbTogglePack.Discovered = true;
+SessionMarkIdentityKind nbToggleLocalKind = SessionMarkInstanceIdentity.Decide(true, -1, nbBoxIdentity, 0UL, nbBoxIdentity, 3, out int nbToggleLocalSlot, out ulong nbToggleLocalInst);
+var nbToggleLocal = new NbTestWorldInstance
+{
+    Id = "Tg:key-local", Kind = SessionMarkTargetKind.KeyItem, Key = "KEY_RED_756", DisplayName = "KEYCARD",
+    Archetype = "CarryItemPickup_Core", FacilityKind = null, ZoneNumber = 11, ZoneId = 11, NodeId = 502, Dimension = 0,
+    IdentifiedForSharing = false, Discovered = true,
+    Data = new SessionMarkItem(11, 11, 502, 0, nbKeyHash, nbToggleLocalSlot, nbToggleLocalInst, nbToggleLocalKind),
+};
+nbToggle.Add(nbToggleLocal);
+int nbToggleShare = nbA.Link.Sent.Count;
+nbA.Share(nbAllSelected, new[] { new SessionMarkPeer(nbToggle.Id, true, nbToggle.Capability) });
+nbToggle.Link.Inbox.Enqueue((nbA.Id, nbA.Link.Sent[nbToggleShare].Payload));
+Check(nbToggle.Receive(nbRosterA) == 1 && nbToggle.Applied == 2 && nbToggle.Pending.Count == 2 && nbToggle.Store.Count == 4,
+    "sharing on: the two registered instances apply while the two missing ones stay pending");
+nbToggle.ScanAndMark(ParseOrThrow("NB KEY_RED_756", SessionMarkEntryPoint.Terminal), 11, 0, false);
+Check(nbToggle.Store.Count == 5 && nbToggleLocal.SessionHighlighted && nbToggleLocal.HighlightCount == 1,
+    "a local scan adds its own mark beside the received ones without duplicating them");
+nbToggle.Capture(0);
+nbToggle.Link.Inbox.Enqueue((nbA.Id, nbA.Link.Sent[nbToggleShare].Payload));
+int nbToggleRemoved = nbToggle.SetSharing(false);
+Check(nbToggleRemoved == 4 && nbToggle.Store.Count == 1 && nbToggle.Store.Contains(nbToggleLocal.Data.Id)
+    && nbToggle.Pending.Count == 0 && nbToggle.PendingDropped >= 2
+    && nbToggleLocal.SessionHighlighted && !nbTogglePack.SessionHighlighted && !nbToggleBox.SessionHighlighted
+    && nbToggle.Store.Recall(0) is { Length: 1 }
+    && nbTogglePack.Discovered && !nbToggleBox.Discovered && nbToggleLocal.Discovered,
+    "sharing off drops only the received marks and their checkpoint entries; local marks and discovery stay");
+Check(nbToggle.Receive(nbRosterA) == 0, "with sharing off the old packet is refused by the rotated nonce");
+nbToggle.SetSharing(true);
+nbToggle.Link.Inbox.Enqueue((nbA.Id, nbA.Link.Sent[nbToggleShare].Payload));
+Check(nbToggle.Receive(nbRosterA) == 0, "a packet of the previous sharing epoch is still refused after sharing is re-enabled");
+int nbToggleFresh = nbA.Link.Sent.Count;
+nbA.Share(new[] { nbAPack.Data, nbABox.Data }, new[] { new SessionMarkPeer(nbToggle.Id, true, nbToggle.Capability) });
+nbToggle.Link.Inbox.Enqueue((nbA.Id, nbA.Link.Sent[nbToggleFresh].Payload));
+Check(nbToggle.Receive(nbRosterA) == 1 && nbToggle.Store.Count == 3 && nbToggle.Applied == 5
+    && nbTogglePack.SessionHighlighted && nbToggleBox.SessionHighlighted && nbToggleLocal.SessionHighlighted,
+    "sharing re-enabled accepts the fresh scan and keeps the local mark alongside");
+
+// Mixed receive regression at the scale of the 1.5.3 live baseline: 7 pickups + 15 facilities in one scan, and a
+// 5-pickup scan. Synthetic simulation only - it exercises the same scale and outcome counters, never real-log evidence.
+var nbMixedSender = new NbTestMachine(0x1B1UL, 111UL, 0xBBB1UL);
+var nbMixedReceiver = new NbTestMachine(0x1C1UL, 111UL, 0xCCC1UL);
+var nbMixedSenderItems = new List<NbTestWorldInstance>();
+var nbMixedReceiverItems = new List<NbTestWorldInstance>();
+for (int index = 0; index < 22; index++)
+{
+    bool pickup = index < 7;
+    SessionMarkItem data;
+    SessionMarkTargetKind kind;
+    string keyText;
+    if (pickup)
+    {
+        SessionMarkInstanceIdentity.TryPickupReplicator((uint)(2000 + index), 2, (ushort)(100 + index), out ulong mixedKey, out ulong mixedInstance);
+        data = new SessionMarkItem(11, 11, 700 + index, 0, mixedKey, -1, mixedInstance, SessionMarkIdentityKind.PickupReplicator);
+        kind = SessionMarkTargetKind.ResourcePack;
+        keyText = "AMMOPACK_" + index;
+    }
+    else
+    {
+        data = new SessionMarkItem(11, 11, 700 + index, 0, SessionMarkKeys.Hash("TERMINAL_" + index), -1,
+            SessionMarkKeys.CombinePosition(index, 0f, 0f), SessionMarkIdentityKind.PlacedBlock);
+        kind = SessionMarkTargetKind.Terminal;
+        keyText = "TERMINAL_" + index;
+    }
+    nbMixedSenderItems.Add(nbMixedSender.Add(new NbTestWorldInstance
+    {
+        Id = "MixS:" + index, Kind = kind, Key = keyText, DisplayName = keyText, Archetype = null, FacilityKind = null,
+        ZoneNumber = 11, ZoneId = 11, NodeId = 700 + index, Dimension = 0, Data = data,
+    }));
+    nbMixedReceiverItems.Add(new NbTestWorldInstance
+    {
+        Id = "MixR:" + index, Kind = kind, Key = keyText, DisplayName = keyText, Archetype = null, FacilityKind = null,
+        ZoneNumber = 11, ZoneId = 11, NodeId = 700 + index, Dimension = 0, Data = data,
+    });
+}
+var nbMixedSelected = nbMixedSender.ScanAndMark(nbBarePlan, 11, 0, false);
+Check(nbMixedSelected.Count == 22 && nbMixedSelected.Count(i => i.Kind == SessionMarkIdentityKind.PickupReplicator) == 7,
+    "the mixed scan selects 7 pickups and 15 facilities");
+int nbMixedShare = nbMixedSender.Link.Sent.Count;
+nbMixedSender.Share(nbMixedSelected, new[] { new SessionMarkPeer(nbMixedReceiver.Id, true, nbMixedReceiver.Capability) });
+nbMixedReceiver.Link.Inbox.Enqueue((nbMixedSender.Id, nbMixedSender.Link.Sent[nbMixedShare].Payload));
+Check(nbMixedReceiver.Receive(NbRosterFor(nbMixedSender.Id)) == 1 && nbMixedReceiver.Pending.Count == 22 && nbMixedReceiver.Store.Count == 22,
+    "the 22-entry mixed scan arrives and is kept pending before registration");
+foreach (var mixedItem in nbMixedReceiverItems) nbMixedReceiver.Register(mixedItem);
+Check(nbMixedReceiver.Applied == 22 && nbMixedReceiver.Pending.Count == 0 && nbMixedReceiver.Duplicates == 0
+    && nbMixedReceiverItems.All(i => i.SessionHighlighted && i.HighlightCount == 1)
+    && nbMixedReceiverItems.Count(i => i.Data.Kind == SessionMarkIdentityKind.PickupReplicator) == 7,
+    "all 22 mixed entries resolve once after registration: 7 pickups + 15 facilities, no miss, no duplicate");
+var nbPickupWaveSender = new NbTestMachine(0x1D1UL, 112UL, 0xDDD1UL);
+var nbPickupWaveReceiver = new NbTestMachine(0x1E1UL, 112UL, 0xEEE1UL);
+var nbPickupWave = new List<SessionMarkItem>();
+var nbPickupWaveReceiverItems = new List<NbTestWorldInstance>();
+for (int index = 0; index < 5; index++)
+{
+    SessionMarkInstanceIdentity.TryPickupReplicator((uint)(2100 + index), 2, (ushort)(200 + index), out ulong waveKey, out ulong waveInstance);
+    var data = new SessionMarkItem(11, 11, 750 + index, 0, waveKey, -1, waveInstance, SessionMarkIdentityKind.PickupReplicator);
+    nbPickupWave.Add(data);
+    nbPickupWaveReceiverItems.Add(nbPickupWaveReceiver.Add(new NbTestWorldInstance
+    {
+        Id = "WaveR:" + index, Kind = SessionMarkTargetKind.ResourcePack, Key = "AMMOPACK_W" + index, DisplayName = "AMMO PACK",
+        Archetype = "AmmoPackPickup", FacilityKind = null, ZoneNumber = 11, ZoneId = 11, NodeId = 750 + index, Dimension = 0, Data = data,
+    }));
+}
+int nbWaveShare = nbPickupWaveSender.Link.Sent.Count;
+nbPickupWaveSender.Share(nbPickupWave, new[] { new SessionMarkPeer(nbPickupWaveReceiver.Id, true, nbPickupWaveReceiver.Capability) });
+nbPickupWaveReceiver.Link.Inbox.Enqueue((nbPickupWaveSender.Id, nbPickupWaveSender.Link.Sent[nbWaveShare].Payload));
+Check(nbPickupWaveReceiver.Receive(NbRosterFor(nbPickupWaveSender.Id)) == 1 && nbPickupWaveReceiver.Applied == 5
+    && nbPickupWaveReceiver.Pending.Count == 0 && nbPickupWaveReceiverItems.All(i => i.SessionHighlighted && i.HighlightCount == 1),
+    "the 5-pickup scan applies all five once (5/5 pickups, no pending)");
 
 // ------------------- item placement proof: the container step, and everything it deliberately does not widen
 Check(SessionMarkItemPlacement.Choose(ownNode: false, terminalNode: false, containerNode: true, areaNode: true) == SessionMarkNodeSource.Container,
@@ -4186,6 +4963,165 @@ if (failures.Count > 0)
 }
 return 0;
 
+
+// Release-path source analysis helpers (test-only). Comments are stripped in both modes; literals are blanked for the
+// API scan and preserved when a log-marker string is being looked for. Diagnostic-only conditional blocks (DEBUG,
+// TRACE, DIAG, *_DIAG, ITEMMARKER_DIAG) are removed from the release slice; release branches (#if !DEBUG) stay in.
+static string StripCsCommentsAndLiterals(string text, bool blankLiterals)
+{
+    var output = new System.Text.StringBuilder(text.Length);
+    int length = text.Length;
+    int i = 0;
+    while (i < length)
+    {
+        char c = text[i];
+        char next = i + 1 < length ? text[i + 1] : '\0';
+        if (c == '/' && next == '/')
+        {
+            while (i < length && text[i] != '\n')
+            {
+                output.Append(text[i] == '\r' ? '\r' : ' ');
+                i++;
+            }
+            continue;
+        }
+        if (c == '/' && next == '*')
+        {
+            output.Append("  ");
+            i += 2;
+            while (i < length && !(text[i] == '*' && i + 1 < length && text[i + 1] == '/'))
+            {
+                output.Append(text[i] == '\n' ? '\n' : (text[i] == '\r' ? '\r' : ' '));
+                i++;
+            }
+            if (i + 1 < length) { output.Append("  "); i += 2; }
+            continue;
+        }
+        bool verbatim = c == '@' && next == '"';
+        bool interpolated = c == '$' && next == '"';
+        bool interpolatedVerbatim = c == '$' && next == '@' && i + 2 < length && text[i + 2] == '"';
+        if (c == '"' || verbatim || interpolated || interpolatedVerbatim)
+        {
+            int prefix = interpolatedVerbatim ? 3 : ((verbatim || interpolated) ? 2 : 1);
+            bool isVerbatim = verbatim || interpolatedVerbatim;
+            if (blankLiterals)
+            {
+                output.Append(' ');
+            }
+            else
+            {
+                for (int k = 0; k < prefix; k++) output.Append(text[i + k]);
+            }
+            i += prefix;
+            while (i < length)
+            {
+                char current = text[i];
+                if (isVerbatim && current == '"' && i + 1 < length && text[i + 1] == '"')
+                {
+                    if (!blankLiterals) output.Append("\\\"");
+                    i += 2;
+                    continue;
+                }
+                if (!isVerbatim && current == '\\' && i + 1 < length)
+                {
+                    if (!blankLiterals) output.Append(current).Append(text[i + 1]);
+                    i += 2;
+                    continue;
+                }
+                if (current == '"')
+                {
+                    if (!blankLiterals) output.Append('"');
+                    i++;
+                    break;
+                }
+                if (current == '\n')
+                {
+                    output.Append('\n');
+                    i++;
+                    if (!isVerbatim) break;
+                    continue;
+                }
+                if (!blankLiterals) output.Append(current);
+                else output.Append(current == '\r' ? '\r' : ' ');
+                i++;
+            }
+            continue;
+        }
+        if (c == '\'')
+        {
+            if (!blankLiterals) output.Append(c);
+            i++;
+            while (i < length)
+            {
+                char current = text[i];
+                if (current == '\\' && i + 1 < length)
+                {
+                    if (!blankLiterals) output.Append(current).Append(text[i + 1]);
+                    i += 2;
+                    continue;
+                }
+                if (!blankLiterals) output.Append(current);
+                i++;
+                if (current == '\'') break;
+            }
+            continue;
+        }
+        output.Append(c);
+        i++;
+    }
+    return output.ToString();
+}
+
+static bool IsDiagnosticCondition(string condition)
+{
+    string trimmed = (condition ?? string.Empty).Trim();
+    if (trimmed.Length == 0 || trimmed.StartsWith("!"))
+        return false;
+    foreach (Match token in Regex.Matches(trimmed, @"[A-Za-z_][A-Za-z0-9_]*"))
+    {
+        string value = token.Value.ToUpperInvariant();
+        if (value == "DEBUG" || value == "TRACE" || value == "DIAG" || value == "DIAGNOSTICS"
+            || value.EndsWith("_DIAG", StringComparison.Ordinal)
+            || value.EndsWith("_DIAGNOSTICS", StringComparison.Ordinal)
+            || value.EndsWith("DIAGNOSTIC", StringComparison.Ordinal))
+            return true;
+    }
+    return false;
+}
+
+static string StripConditionalDiagnostics(string text)
+{
+    var result = new System.Text.StringBuilder();
+    var stack = new Stack<(bool Diagnostic, bool ParentSkipping)>();
+    bool Skipping() => stack.Count > 0 && (stack.Peek().ParentSkipping || stack.Peek().Diagnostic);
+    foreach (string rawLine in text.Split('\n'))
+    {
+        string line = rawLine.TrimEnd('\r');
+        Match directive = Regex.Match(line.TrimStart(), @"^#\s*(if|elif|else|endif)\b(.*)$");
+        if (directive.Success)
+        {
+            string kind = directive.Groups[1].Value;
+            string rest = directive.Groups[2].Value.Trim();
+            bool parentSkipping = stack.Count > 0 && (stack.Peek().ParentSkipping || stack.Peek().Diagnostic);
+            if (kind == "if")
+                stack.Push((IsDiagnosticCondition(rest), parentSkipping));
+            else if (kind == "elif" && stack.Count > 0)
+            {
+                var top = stack.Pop();
+                stack.Push((top.Diagnostic || IsDiagnosticCondition(rest), top.ParentSkipping));
+            }
+            else if (kind == "endif" && stack.Count > 0)
+                stack.Pop();
+            result.Append('\n');
+            continue;
+        }
+        if (!Skipping())
+            result.Append(line).Append('\n');
+    }
+    return result.ToString();
+}
+
+static SessionMarkPeer[] NbRosterFor(ulong senderId) => new[] { new SessionMarkPeer(senderId, true, SessionMarkCapability.Format(senderId, 1UL)) };
 
 static bool Near(float actual, float expected) => MathF.Abs(actual - expected) <= 1e-4f;
 
@@ -4542,5 +5478,283 @@ internal sealed class NbFirstVersionDrain
 
         Cost.PacketQuery();
         _ = value.Length;
+    }
+}
+/// <summary>One simulated material instance of the dual-end tests: same cross-machine identity on both ends, its own
+/// local marker id, discovery flag and session highlight. Kept test-side and free of production index names.</summary>
+internal sealed class NbTestWorldInstance
+{
+    internal string Id;
+    internal SessionMarkTargetKind Kind;
+    internal string Key;
+    internal string DisplayName;
+    internal string Archetype;
+    internal string FacilityKind;
+    internal int ZoneNumber;
+    internal int ZoneId;
+    internal int NodeId;
+    internal int Dimension;
+    internal SessionMarkItem Data;
+    internal bool ZoneProven = true;
+    internal bool Exists = true;
+    internal bool Usable = true;
+    internal bool IdentifiedForSharing = true;
+    internal bool Discovered;
+    internal bool SessionHighlighted;
+    internal int HighlightCount;
+    internal bool ThrowOnResolve;
+
+    internal SessionMarkMatchFacts Facts() => new(Exists && Usable, true, NodeId, true, ZoneId, Dimension,
+        Data.KeyHash, Data.Kind, Data.Slot, Data.Instance, ZoneProven);
+}
+
+/// <summary>One end of the dual-end simulation: real dispatch, wire gate, store and recording link plus the test's own
+/// registered instances and received-before-registration pending entries.</summary>
+internal sealed class NbTestMachine
+{
+    internal readonly ulong Id;
+    internal readonly SessionMarkDispatch Dispatch = new();
+    internal readonly SessionMarkStore Store = new();
+    internal readonly NbRecordingLink Link = new();
+    internal readonly List<NbTestWorldInstance> World = new();
+    internal readonly List<SessionMarkItem> Pending = new();
+    internal ulong SessionToken;
+    internal int Applied;
+    internal int Duplicates;
+    internal int PendingDropped;
+    internal int Ambiguous;
+    internal int Threw;
+
+    internal NbTestMachine(ulong id, ulong token, ulong nonce)
+    {
+        Id = id;
+        SessionToken = token;
+        Dispatch.LocalId = id;
+        Dispatch.Rotate(nonce);
+        Store.BeginSession(token);
+    }
+
+    internal string Capability => SessionMarkCapability.Format(Id, Dispatch.LocalNonce);
+
+    internal NbTestWorldInstance Add(NbTestWorldInstance instance)
+    {
+        World.Add(instance);
+        return instance;
+    }
+
+    internal void Highlight(NbTestWorldInstance instance)
+    {
+        instance.SessionHighlighted = true;
+        instance.HighlightCount++;
+        Applied++;
+    }
+
+    internal void ClearHighlights()
+    {
+        foreach (var instance in World)
+            instance.SessionHighlighted = false;
+    }
+
+    internal bool Resolve(in SessionMarkItem item)
+    {
+        int candidates = 0;
+        NbTestWorldInstance match = null;
+        foreach (var instance in World)
+        {
+            if (!instance.Exists || !instance.Usable)
+                continue;
+            if (!SessionMarkMatch.Accepts(item, instance.Facts()))
+                continue;
+            if (instance.ThrowOnResolve)
+                throw new InvalidOperationException("simulated resolver failure");
+            candidates++;
+            match = instance;
+        }
+        if (!SessionMarkMatch.ExactlyOne(candidates))
+        {
+            if (candidates > 1)
+                Ambiguous++;
+            return false;
+        }
+        Highlight(match);
+        return true;
+    }
+
+    internal void Apply(SessionMarkBatch batch)
+    {
+        foreach (var item in batch.Items)
+        {
+            try
+            {
+                if (!Store.AddReceived(item))
+                {
+                    Duplicates++;
+                    continue;
+                }
+                if (Resolve(item))
+                    continue;
+                Pending.Add(item);
+            }
+            catch (Exception)
+            {
+                Store.Remove(item.Id);
+                Threw++;
+            }
+        }
+    }
+
+    internal int Receive(IReadOnlyList<SessionMarkPeer> roster, int maxReads = 64)
+    {
+        var batches = new List<SessionMarkBatch>();
+        int completed = Dispatch.Poll(Link, roster, batches.Add, maxReads);
+        foreach (var batch in batches)
+            Apply(batch);
+        return completed;
+    }
+
+    internal List<SessionMarkItem> Register(NbTestWorldInstance instance)
+    {
+        if (!World.Contains(instance))
+            World.Add(instance);
+        instance.Exists = true;
+        return RetryPending();
+    }
+
+    internal List<SessionMarkItem> RetryPending()
+    {
+        var resolved = new List<SessionMarkItem>();
+        for (int index = Pending.Count - 1; index >= 0; index--)
+        {
+            SessionMarkItem item = Pending[index];
+            try
+            {
+                if (!Resolve(item))
+                    continue;
+                Pending.RemoveAt(index);
+                resolved.Add(item);
+            }
+            catch (Exception)
+            {
+                Threw++;
+            }
+        }
+        resolved.Reverse();
+        return resolved;
+    }
+
+    internal List<SessionMarkItem> Scan(in SessionMarkPlan plan, int queryZoneId, int queryDimension, bool crossZone)
+    {
+        var selected = new List<SessionMarkItem>();
+        foreach (var instance in World)
+        {
+            if (!instance.Exists || !instance.Usable)
+                continue;
+            bool originZone = instance.ZoneId == queryZoneId;
+            if (!originZone && SessionMarkParity.IsOriginZoneOnly(instance.Kind))
+                continue;
+            bool dimensionContradicts = originZone && queryDimension >= 0 && instance.Dimension >= 0 && instance.Dimension != queryDimension;
+            var candidate = new SessionMarkParity.SessionMarkCandidate(instance.Kind, instance.Key, instance.DisplayName,
+                instance.Archetype, instance.FacilityKind, crossZone, instance.ZoneProven && originZone, dimensionContradicts);
+            if (!SessionMarkParity.IsDisplayed(plan, candidate))
+                continue;
+            selected.Add(instance.Data);
+        }
+        return selected;
+    }
+
+    internal List<SessionMarkItem> ScanAndMark(in SessionMarkPlan plan, int queryZoneId, int queryDimension, bool crossZone)
+    {
+        var selected = Scan(plan, queryZoneId, queryDimension, crossZone);
+        foreach (var item in selected)
+        {
+            Store.Add(item);
+            foreach (var instance in World)
+            {
+                if (instance.Data.Id != item.Id || instance.SessionHighlighted)
+                    continue;
+                Highlight(instance);
+            }
+        }
+        return selected;
+    }
+
+    internal SessionMarkShareResult Share(IReadOnlyList<SessionMarkItem> selected, IReadOnlyList<SessionMarkPeer> roster)
+    {
+        var shared = new List<SessionMarkItem>(selected.Count);
+        foreach (var item in selected)
+            if (item.IsIdentified)
+                shared.Add(item);
+        return Dispatch.Share(shared, roster, Link);
+    }
+
+    internal void RotateAndDropPending()
+    {
+        Dispatch.DropPending();
+        PendingDropped += Pending.Count;
+        foreach (var item in Pending)
+            Store.Remove(item.Id);
+        Pending.Clear();
+        Dispatch.Rotate();
+    }
+
+    internal void ResetMarks()
+    {
+        Store.Clear();
+        ClearHighlights();
+        RotateAndDropPending();
+    }
+
+    internal void BeginNewExpedition(ulong token)
+    {
+        SessionToken = token;
+        Store.BeginSession(token);
+        ClearHighlights();
+        RotateAndDropPending();
+    }
+
+    internal void Capture(int buffer) => Store.Capture(buffer, null);
+
+    internal void Rollback(int buffer)
+    {
+        SessionMarkItem[] captured = Store.Recall(buffer);
+        Store.Clear();
+        ClearHighlights();
+        RotateAndDropPending();
+        if (!SessionMarkLifecycle.RollbackRestores(captured != null))
+            return;
+        foreach (var item in captured)
+        {
+            try
+            {
+                if (!Resolve(item))
+                    continue;
+                if (Store.ReceivedAtCapture(buffer, item.Id))
+                    Store.AddReceived(item);
+                else
+                    Store.Add(item);
+            }
+            catch (Exception)
+            {
+                Threw++;
+            }
+        }
+    }
+
+    internal int SetSharing(bool active)
+    {
+        Dispatch.DropPending();
+        PendingDropped += Pending.Count;
+        Pending.Clear();
+        Dispatch.Rotate();
+        if (active)
+            return 0;
+        SessionMarkItem[] received = Store.RemoveReceived();
+        foreach (var item in received)
+        {
+            foreach (var instance in World)
+                if (instance.Data.Id == item.Id)
+                    instance.SessionHighlighted = false;
+        }
+        return received.Length;
     }
 }

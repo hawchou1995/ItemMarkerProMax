@@ -1,5 +1,5 @@
 {
-  "port": "ItemMarkerProMax 1.4.7",
+  "port": "ItemMarkerProMax 1.5.4",
   "upstream": {
     "repository": "https://github.com/Mamizu1028/GTFO_ItemMarker.git",
     "commit": "5b147221326d48402a874e2f625c63f6ef15b871",
@@ -216,6 +216,26 @@
     {
       "local": "Framework/SessionMark/SessionMarkKindTally.cs",
       "note": "new: the bounded per-kind counter of one command for the share receipt (selected / identified per SessionMarkTargetKind) - counts only, never an item, player, container or path; linked by the verification project"
+    },
+    {
+      "local": "Framework/SessionMark/SessionMarkIndexPolicy.cs",
+      "note": "new: pure bookkeeping of the native-event session index - the eight host kinds and five registration sources, idempotent per kind + instance registration, availability / marker / per-source counts, bounded backfill timings, the honest [NB] index: receipt, and the bounded deferred-command pending queue; no Unity or interop types so the verification suite exercises it directly"
+    },
+    {
+      "local": "SessionMarks/SessionMarkIndex.cs",
+      "note": "new: the event-maintained index of hostable instances of the current level - native setup / spawn / replication / container hooks register and unregister in O(1), a bounded per-frame Tick backfills missing hosts and retries unavailable native entries, the command path reads only what this index registered, and nothing here calls FindObjectsOfType"
+    },
+    {
+      "local": "SessionMarks/SessionMarkIndexEvents.cs",
+      "note": "new: the Harmony hooks on native item lifecycle (replication spawn/despawn, item and pickup Setup, OnPlacedInLevel / OnPickedUp / OnCustomDataUpdated / OnDespawn, container OnItemAdded / OnItemRemoved) that feed the session index; each only updates the mod's own bookkeeping and never writes native state"
+    },
+    {
+      "local": "Framework/SessionMark/SessionMarkCommandPolicy.cs",
+      "note": "new: pure policy for a session command issued before the level index is ready - SessionMarkDeferredOutcome (Waiting / Execute / Expired / Unavailable / Stale), the bounded SessionMarkCommandQueue (capacity 4, wait 15 s) holding only managed values, and the queued / merged / expired / unavailable / stale receipt lines"
+    },
+    {
+      "local": "Framework/SessionMark/SessionMarkAvailability.cs",
+      "note": "new: pure item availability rule of the session index - a placed item stays selectable, only a carry item that already holds its payload (byteState > 0) or a finite, displayed count that was seen positive and is now zero is rejected; keeps the 1.5.3 placed-item baseline for unfilled / infinite / non-counted resources"
     }
   ],
   "files": [
@@ -223,14 +243,14 @@
       "upstream": "Hikaria.ItemMarker/Features/ItemMarker.cs",
       "local": "Features/ItemMarker.cs",
       "upstreamSha256": "E51F5F6243EE95FB2F30E886FBD589A2BBF00636C4D16EE796619B7EB0260B84",
-      "localSha256": "BDCD344276F0C19C88CE07A940EA663E69DD7D00D5D7CE93FDC7F365575E07A0",
+      "localSha256": "D9A967B649727BE1462A08A9BCFF6DD20B3136A9F392942FF58B60F0B70D4799",
       "adaptation": "ArchivePatch -> HarmonyPatch; TheArchive/Hikaria.Core usings -> Hikaria.ItemMarker.Framework; feature attributes dropped"
     },
     {
       "upstream": "Hikaria.ItemMarker/Handlers/ItemMarkerBase.cs",
       "local": "Handlers/ItemMarkerBase.cs",
       "upstreamSha256": "3049A55B58FA8715F4140AA477D419EB68E3C156283C4D8088C3F692028663EF",
-      "localSha256": "9D22F951B3E6AD992877804E10ECEF5D0AD9F9D3C737B4456F1D84408440C086",
+      "localSha256": "96CAACA25026217AA6D98216ED76426E405FE159219D7BB0703E6E3A04D4C2DD",
       "adaptation": "ArchivePatch -> HarmonyPatch; TheArchive/Hikaria.Core usings -> Hikaria.ItemMarker.Framework; feature attributes dropped"
     },
     {
@@ -251,7 +271,7 @@
       "upstream": "Hikaria.ItemMarker/Handlers/Markers/ItemInLevel_Marker.cs",
       "local": "Handlers/Markers/ItemInLevel_Marker.cs",
       "upstreamSha256": "CE2AA9AE294115FD70BAD6A7D7C5557995AC8CFA751188B6BBEC81B59EE3B499",
-      "localSha256": "501A4753707FB19BE31AF415C500494EF4F2BF870ED4690396B52DE801F00A11",
+      "localSha256": "0573D82D08D36CD0B5D8FD1CF68CCA373933C6BC3A7D077B0D858A00305E9EC0",
       "adaptation": "ArchivePatch -> HarmonyPatch; TheArchive/Hikaria.Core usings -> Hikaria.ItemMarker.Framework; feature attributes dropped"
     },
     {
@@ -314,7 +334,7 @@
       "upstream": "Hikaria.ItemMarker/Managers/ItemMarkerManager.cs",
       "local": "Managers/ItemMarkerManager.cs",
       "upstreamSha256": "237403B58F5A787252C69A409E56BECEA786A639766342C11C919508BC7C5EF4",
-      "localSha256": "D590C29B0F71E78C364B37DAAFB313148F331EFDE7E0AF5F6729A83998751379",
+      "localSha256": "4EDDB9186FB8E3A18FDEEB48735E870F5E1A3DCB49486B37A53CDD0258A7714E",
       "adaptation": "ArchivePatch -> HarmonyPatch; TheArchive/Hikaria.Core usings -> Hikaria.ItemMarker.Framework; feature attributes dropped"
     },
     {
@@ -335,8 +355,8 @@
       "upstream": "Hikaria.ItemMarker/PluginInfo.cs",
       "local": "PluginInfo.cs",
       "upstreamSha256": "FF743D6715F8698B072E0935B3369F9C576E7C1139778A6A295C149B328C20B7",
-      "localSha256": "7830516E08CD1ABDB4DB5E93CFEE386546A03781D5CF5DBC5605D2C67504E81B",
-      "adaptation": "rewritten: TheArchive module identity -> BepInEx plugin identity (GUID QingJu.ItemMarkerProMax, VERSION 1.5.3; hard dependency HawChow.HawCore >=1.1.0)"
+      "localSha256": "60215E251F8D5C80260FFAB512274F74339FDD1ECD6C4A873DE98DC2C11C6D1F",
+      "adaptation": "rewritten: TheArchive module identity -> BepInEx plugin identity (GUID QingJu.ItemMarkerProMax, VERSION 1.5.4; hard dependency HawChow.HawCore >=1.1.0)"
     }
   ],
   "patchTargets": {

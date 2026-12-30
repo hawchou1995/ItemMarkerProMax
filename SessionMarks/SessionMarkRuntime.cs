@@ -83,10 +83,34 @@ internal static class SessionMarkRuntime
     private static bool _busy;
     private static bool _factoryBuilt;
     private static bool _postGeneration;
-    private static bool _warmupFailed;
     private static Il2CppSystem.Action _factoryBuiltCallback;
     private static int _shareReceipts;
     private static int _receiveReceipts;
+
+    // Bounded re-resolution of entries that could not be matched yet (a teammate's entry or a rollback snapshot whose
+    // instance the index is still backfilling). Cleared on every nonce rotation / rollback / new run / sharing disable.
+    private const float PendingRetrySeconds = 0.2f;
+    // At most this many pending entries are re-resolved per pass, with a wrapping cursor, so even a full 256-entry
+    // queue can never turn one frame into 256 full marker-table scans; every entry is still reached in bounded passes.
+    private const int MaxPendingResolutionsPerRetry = 64;
+    private static int _pendingRetryCursor;
+    private static readonly SessionMarkPendingQueue Pending = new();
+    private static readonly List<SessionMarkPendingQueue.Entry> PendingBatch = new();
+    private static float _pendingRetryAt;
+    private static int _pendingResolved;
+    private static int _pendingExpired;
+    private static int _pendingLocal;
+    private static int _pendingSummaryLogged;
+
+    // Bounded local queue of NB commands issued while this level's index is not ready yet: the command's zone and
+    // dimension are captured as plain values (never a node/zone reference), a repeat is merged, the command runs once
+    // when the same level is ready, and every event that ends its scope clears it (-R, rollback, sharing close, new run,
+    // leaving the level). A settled-but-not-ready or timed-out entry is dropped with a local explanation, never half run.
+    private static readonly SessionMarkCommandQueue DeferredCommands = new();
+    private static readonly Dictionary<int, LG_ComputerTerminalCommandInterpreter> DeferredSinks = new();
+    private static int _commandContext;
+    private static int _deferReceipts;
+    private static LG_ComputerTerminalCommandInterpreter _commandTerminal;
 
     /// <summary>One-time wiring of the game events this state follows. Called from the feature's Init.</summary>
     internal static void Initialize()
@@ -172,7 +196,17 @@ internal static class SessionMarkRuntime
                 return true;
             }
 
-            WriteTerminal(interpreter, Execute(plan, origin));
+            _commandTerminal = interpreter;
+            try
+            {
+                WriteTerminal(interpreter, Execute(plan, origin));
+                if (SessionMarkIndex.Degraded)
+                    WriteTerminal(interpreter, "NB: index source-limited; answered from already registered entries only.");
+            }
+            finally
+            {
+                _commandTerminal = null;
+            }
         }
         catch (Exception exception)
         {
@@ -285,6 +319,14 @@ internal static class SessionMarkRuntime
             if (dimension < 0)
                 dimension = SessionMarkScanner.DimensionIndex(target);
 
+            // The readiness gate runs before any explicit-zone resolution: while the index is still building, the level's
+            // zone table may be exactly what is missing, and that is the case a deferred command must survive. The queue
+            // keeps the origin zone id and the dimension the command was issued with; the explicit number stays in the
+            // plan and is resolved once this level is ready, with the original dimension and the original zone rules.
+            SessionMarkIndex.NoteCommandWhileUnready();
+            if (!IndexReadyForCommand())
+                return Defer(plan, target, dimension, crossZone: false);
+
             bool crossZone = false;
             if (plan.ExplicitZoneNumber > 0)
             {
@@ -304,74 +346,275 @@ internal static class SessionMarkRuntime
                 dimension = info.DimensionIndex;
             }
 
-            long startedAt = Stopwatch.GetTimestamp();
-            SessionMarkScanner.Scan(plan, target, dimension, crossZone, Targets);
-            long scannedAt = Stopwatch.GetTimestamp();
-
-            // Every mark of this command is decided by this machine's own placement, so the sample is taken here if the 0.2 s
-            // pass has not done it in this frame yet: a command issued right after a level started then paints exactly what
-            // one issued a second later paints. It is the same one cached sample, never a read per marker.
-            if (_localView.Due(_frameNow))
-                SampleLocalView(_frameNow);
-
-            int skipped = 0;
-            var shared = new List<SessionMarkItem>(Targets.Count);
-            // Counts per instance kind for the one share receipt: "local=17 identified=9" alone cannot tell a scan that
-            // only saw facilities from one whose items all stayed local. Counts only - nothing is named.
-            var tally = new SessionMarkKindTally();
-            for (int index = 0; index < Targets.Count; index++)
-            {
-                SessionMarkTarget candidate = Targets[index];
-                if (!CanBeMarked(candidate))
-                {
-                    // A facility the game already reports as used up or defunct, or a marker whose native handle died: it is
-                    // neither highlighted nor counted, so the terminal's single number is what the player can really see.
-                    // That single target is skipped; every other target of the same scan is applied as usual.
-                    skipped++;
-                    continue;
-                }
-
-                // One marker that throws cannot take the rest of the command down: its own entry is dropped and every
-                // other target of this scan is still marked.
-                try
-                {
-                    Store.Add(candidate.Data);
-                    Highlight(candidate);
-                }
-                catch (Exception exception)
-                {
-                    skipped++;
-                    ReportReadFailure(exception);
-                    continue;
-                }
-
-                // Only an entry whose placement and identity both machines can confirm travels; the rest stays a local
-                // mark on this machine.
-                bool travels = candidate.Identified && candidate.Data.IsIdentified;
-                if (travels)
-                    shared.Add(candidate.Data);
-
-                tally.Add(candidate.Kind, travels, candidate.Data.Kind);
-            }
-
-            long appliedAt = Stopwatch.GetTimestamp();
-
-            Share(shared, Targets.Count - skipped, tally);
-
-            long sharedAt = Stopwatch.GetTimestamp();
-
-            ReportCommandDiagnostics(plan.EntryPoint, target, dimension, crossZone, Targets.Count, skipped,
-                ElapsedMilliseconds(startedAt, scannedAt),
-                ElapsedMilliseconds(scannedAt, appliedAt),
-                ElapsedMilliseconds(appliedAt, sharedAt));
-
-            return SessionMarkOutput.Result(
-                plan.EntryPoint, SessionMarkVisibility.MarkedCount(Targets.Count, skipped));
-
+            return RunScan(plan, target, dimension, crossZone);
         }
         finally
         {
             _busy = false;
+        }
+    }
+
+    /// <summary>
+    /// Whether one scan issued now would really describe the whole level: the index finished its backfill pass, reported
+    /// ready (no error, no missing native source) and drained every host it queued. Anything less is a partial scan, and a
+    /// command never presents one as a complete result.
+    /// </summary>
+    private static bool IndexReadyForCommand()
+        => SessionMarkIndex.Settled && SessionMarkIndex.Ready && SessionMarkIndex.PendingHosts == 0;
+
+    /// <summary>
+    /// Queues the parsed command locally with the zone id and dimension captured now (plain values, never a node or zone
+    /// reference), merged when the same command is already waiting, and answers the one local waiting line. Nothing is
+    /// scanned or sent while it waits; the same level's ready index runs it once (see <see cref="PumpDeferredCommands"/>).
+    /// </summary>
+    private static string Defer(in SessionMarkPlan plan, LG_Zone target, int dimension, bool crossZone)
+    {
+        int zoneId = ZoneIdOf(target);
+        if (zoneId == SessionMarkVisibility.UnknownZone)
+            return SessionMarkOutput.ZoneUnresolved(plan.EntryPoint, SessionMarkZoneStatus.Unknown);
+
+        // The backfill already settled without a complete index (missing native source or recorded error): no later frame
+        // can make this pass ready without a new backfill, so answer clearly now instead of queueing a doomed wait.
+        if (SessionMarkIndex.Settled && !SessionMarkIndex.Ready)
+        {
+            LogDeferred("unavailable", plan, zoneId, dimension);
+            return SessionMarkCommandPolicy.UnavailableLine(plan.EntryPoint);
+        }
+
+        if (!DeferredCommands.TryEnqueue(plan, zoneId, dimension, crossZone, _commandContext, _frameNow, out int ticket, out bool merged))
+        {
+            LogDeferred("queue-full", plan, zoneId, dimension);
+            return SessionMarkCommandPolicy.QueueFullLine(plan.EntryPoint);
+        }
+
+        if (_commandTerminal != null)
+            DeferredSinks[ticket] = _commandTerminal;
+
+        LogDeferred(merged ? "merged" : "queued", plan, zoneId, dimension);
+        return merged ? SessionMarkCommandPolicy.MergedLine(plan.EntryPoint) : SessionMarkCommandPolicy.QueuedLine(plan.EntryPoint);
+    }
+
+    private static int ZoneIdOf(LG_Zone zone)
+    {
+        if (zone == null)
+            return SessionMarkVisibility.UnknownZone;
+
+        try
+        {
+            return zone.ID;
+        }
+        catch (Exception)
+        {
+            return SessionMarkVisibility.UnknownZone;
+        }
+    }
+
+    private static void ClearDeferredCommands()
+    {
+        DeferredCommands.Clear();
+        DeferredSinks.Clear();
+    }
+
+    /// <summary>Bounded local receipt of a deferred command; counts and reasons only, never an item or a player.</summary>
+    private static void LogDeferred(string outcome, in SessionMarkPlan plan, int zoneId, int dimension)
+    {
+        if (_deferReceipts++ >= 16)
+            return;
+
+        Logs.LogInfo($"[NB] defer: outcome={outcome} entry={plan.EntryPoint} zone={zoneId} dim={dimension} pending={DeferredCommands.Count}");
+    }
+
+    /// <summary>
+    /// The one scan/apply/share pipeline of a command, shared by an immediately-ready command and a released deferred one.
+    /// Only ever reached when the index is settled ready with no pending hosts.
+    /// </summary>
+    private static string RunScan(in SessionMarkPlan plan, LG_Zone target, int dimension, bool crossZone)
+    {
+        long startedAt = Stopwatch.GetTimestamp();
+        SessionMarkScanner.Scan(plan, target, dimension, crossZone, Targets);
+        long scannedAt = Stopwatch.GetTimestamp();
+
+        // Every mark of this command is decided by this machine's own placement, so the sample is taken here if the 0.2 s
+        // pass has not done it in this frame yet: a command issued right after a level started then paints exactly what
+        // one issued a second later paints. It is the same one cached sample, never a read per marker.
+        if (_localView.Due(_frameNow))
+            SampleLocalView(_frameNow);
+
+        int skipped = 0;
+        var shared = new List<SessionMarkItem>(Targets.Count);
+        // Counts per instance kind for the one share receipt: "local=17 identified=9" alone cannot tell a scan that
+        // only saw facilities from one whose items all stayed local. Counts only - nothing is named.
+        var tally = new SessionMarkKindTally();
+        for (int index = 0; index < Targets.Count; index++)
+        {
+            SessionMarkTarget candidate = Targets[index];
+            if (!CanBeMarked(candidate))
+            {
+                // A facility the game already reports as used up or defunct, or a marker whose native handle died: it is
+                // neither highlighted nor counted, so the terminal's single number is what the player can really see.
+                // That single target is skipped; every other target of the same scan is applied as usual.
+                skipped++;
+                continue;
+            }
+
+            // One marker that throws cannot take the rest of the command down: its own entry is dropped and every
+            // other target of this scan is still marked.
+            try
+            {
+                Store.Add(candidate.Data);
+                if (Pending.Count > 0 && Pending.Remove(candidate.Data.Id))
+                    _pendingLocal++;
+                Highlight(candidate);
+            }
+            catch (Exception exception)
+            {
+                skipped++;
+                ReportReadFailure(exception);
+                continue;
+            }
+
+            // Only an entry whose placement and identity both machines can confirm travels; the rest stays a local
+            // mark on this machine.
+            bool travels = candidate.Identified && candidate.Data.IsIdentified;
+            if (travels)
+                shared.Add(candidate.Data);
+
+            tally.Add(candidate.Kind, travels, candidate.Data.Kind);
+        }
+
+        long appliedAt = Stopwatch.GetTimestamp();
+
+        Share(shared, Targets.Count - skipped, tally);
+
+        long sharedAt = Stopwatch.GetTimestamp();
+
+        ReportCommandDiagnostics(plan.EntryPoint, target, dimension, crossZone, Targets.Count, skipped,
+            ElapsedMilliseconds(startedAt, scannedAt),
+            ElapsedMilliseconds(scannedAt, appliedAt),
+            ElapsedMilliseconds(appliedAt, sharedAt));
+
+        return SessionMarkOutput.Result(
+            plan.EntryPoint, SessionMarkVisibility.MarkedCount(Targets.Count, skipped));
+    }
+
+    /// <summary>
+    /// Releases queued commands on the main thread once this level's index is genuinely ready. An expired, unavailable
+    /// or stale entry is dropped with its one local explanation; an executable one re-resolves the zone captured at
+    /// issue time against the live level (never a stale node/zone reference) and runs the unchanged scan/share pipeline.
+    /// </summary>
+    private static void PumpDeferredCommands(float now)
+    {
+        if (_busy)
+            return;
+
+        for (int guard = 0; guard <= SessionMarkCommandQueue.MaxCommands; guard++)
+        {
+            SessionMarkDeferredOutcome outcome = DeferredCommands.Poll(
+                now, _commandContext, SessionMarkIndex.Settled, SessionMarkIndex.Ready, SessionMarkIndex.PendingHosts,
+                out SessionMarkDeferredCommand command);
+            if (outcome == SessionMarkDeferredOutcome.Waiting)
+                return;
+
+            DeferredSinks.Remove(command.Ticket, out LG_ComputerTerminalCommandInterpreter sink);
+            if (outcome == SessionMarkDeferredOutcome.Execute)
+            {
+                RunDeferred(command, sink);
+                continue;
+            }
+
+            WriteTerminal(sink, SessionMarkCommandPolicy.DroppedLine(command.Plan.EntryPoint, outcome));
+            string reason = outcome == SessionMarkDeferredOutcome.Expired ? "expired"
+                : outcome == SessionMarkDeferredOutcome.Unavailable ? "unavailable" : "stale";
+            LogDeferred(reason, command.Plan, command.ZoneId, command.Dimension);
+        }
+    }
+
+    private static void RunDeferred(in SessionMarkDeferredCommand command, LG_ComputerTerminalCommandInterpreter sink)
+    {
+        LG_Zone target = null;
+        int dimension = command.Dimension;
+        bool crossZone = false;
+        SessionMarkZoneStatus zoneStatus = SessionMarkZoneStatus.Unknown;
+        try
+        {
+            if (command.Plan.ExplicitZoneNumber > 0)
+            {
+                // The explicit number is resolved only now, against the live level's zone table, with the dimension the
+                // command was issued on; the origin zone id captured at issue time keeps the cross-zone rule unchanged.
+                var liveZones = new List<LG_Zone>();
+                List<SessionMarkZoneInfo> zones = SessionMarkScanner.ReadZones(liveZones);
+                zoneStatus = SessionMarkZones.Resolve(command.Plan.ExplicitZoneNumber, zones, command.Dimension, out SessionMarkZoneInfo info, out _);
+                if (zoneStatus == SessionMarkZoneStatus.Resolved)
+                {
+                    target = SessionMarkScanner.FindZone(liveZones, info.ZoneId);
+                    if (target != null)
+                    {
+                        crossZone = ZoneIdOf(target) != command.ZoneId;
+                        dimension = info.DimensionIndex;
+                    }
+                    else
+                    {
+                        zoneStatus = SessionMarkZoneStatus.Unknown;
+                    }
+                }
+            }
+            else
+            {
+                target = ResolveDeferredZone(command.ZoneId);
+            }
+        }
+        catch (Exception exception)
+        {
+            ReportReadFailure(exception);
+            target = null;
+        }
+
+        if (target == null)
+        {
+            WriteTerminal(sink, SessionMarkOutput.ZoneUnresolved(command.Plan.EntryPoint, zoneStatus));
+            LogDeferred("zone-gone", command.Plan, command.ZoneId, command.Dimension);
+            return;
+        }
+
+        string line;
+        _busy = true;
+        try
+        {
+            line = RunScan(command.Plan, target, dimension, crossZone);
+        }
+        catch (Exception exception)
+        {
+            ReportReadFailure(exception);
+            line = SessionMarkOutput.Failure(command.Plan.EntryPoint);
+        }
+        finally
+        {
+            _busy = false;
+        }
+
+        WriteTerminal(sink, line);
+        LogDeferred("applied", command.Plan, command.ZoneId, command.Dimension);
+    }
+
+    /// <summary>
+    /// Re-resolves the zone id captured when the command was issued against the live level; a zone that is gone answers
+    /// null so the command is reported unresolved instead of silently scanning a different zone.
+    /// </summary>
+    private static LG_Zone ResolveDeferredZone(int zoneId)
+    {
+        if (zoneId == SessionMarkVisibility.UnknownZone)
+            return null;
+
+        try
+        {
+            var liveZones = new List<LG_Zone>();
+            SessionMarkScanner.ReadZones(liveZones);
+            return SessionMarkScanner.FindZone(liveZones, zoneId);
+        }
+        catch (Exception exception)
+        {
+            ReportReadFailure(exception);
+            return null;
         }
     }
 
@@ -405,14 +648,15 @@ internal static class SessionMarkRuntime
         _commandDiagnosticsWritten++;
         try
         {
-            SessionMarkSceneIndex scene = SessionMarkScanner.SceneIndexSnapshot;
+            SessionMarkIndexLedger index = SessionMarkIndex.State;
             int shown = ItemMarkerManager.VisibleSessionMarkCount();
             Logs.LogInfo($"[DIAG] session command: entry={entry} zone={(target != null ? target.ID.ToString() : "unknown")}"
                 + $" dim={(dimension >= 0 ? dimension.ToString() : "unknown")} cross={(crossZone ? 1 : 0)}"
                 + $" targets={targets} skipped={skipped} shown={shown}"
                 + $" scanMs={scanMilliseconds:0.###} applyMs={applyMilliseconds:0.###} shareMs={shareMilliseconds:0.###}"
-                + $" sweeps={scene.Sweeps} sweepSkipped={scene.SkippedSweeps}"
-                + $" examined={scene.InstancesExamined} hosted={scene.HostsAdded}");
+                + $" indexReady={(SessionMarkIndex.Ready ? 1 : 0)} indexRegistered={index.Registered}"
+                + $" indexMarkers={index.Markers} indexErrors={index.Errors} deferred={Pending.Count}"
+                + $" indexDegraded={(SessionMarkIndex.Degraded ? 1 : 0)}");
         }
         catch (Exception)
         {
@@ -564,34 +808,22 @@ internal static class SessionMarkRuntime
         // engine clock a second time.
         _frameNow = now;
 
-        if (!_recallInProgress && !_warmupFailed && !SessionMarkScanner.SceneReady
-            && (_phase == SessionMarkPhase.InLevel || (_phase == SessionMarkPhase.Loading && _factoryBuilt && _postGeneration)))
+        bool indexWindow = _phase == SessionMarkPhase.InLevel
+            || (_phase == SessionMarkPhase.Loading && _factoryBuilt && _postGeneration);
+        if (!_recallInProgress && indexWindow)
         {
-            long started = Stopwatch.GetTimestamp();
             try
             {
-                SessionMarkScanner.WarmupStep();
-                if (SessionMarkScanner.SceneReady)
-                {
-                    SessionMarkSceneIndex scene = SessionMarkScanner.SceneIndexSnapshot;
-                    // One line per level: the segmented timings (native lookup vs host creation, per-slice maximum and the
-                    // slowest type of each) are kept as ticks during the sweep and formatted only here, so a real run can
-                    // tell which phase caused a frame spike without per-slice logging overhead.
-                    Logs.LogInfo($"[NB] warmup: phase={_phase} examined={scene.InstancesExamined} hosted={scene.HostsAdded}"
-                        + $" steps={scene.Steps} lookups={scene.LookupSlices} hostSlices={scene.HostSlices}"
-                        + $" lookupMs={scene.LookupMilliseconds:0.###} lookupMaxMs={scene.MaxLookupMilliseconds:0.###} lookupSlow={SessionMarkScanner.SweepTypeName(scene.SlowestLookupType)}"
-                        + $" hostMs={scene.HostMilliseconds:0.###} hostMaxMs={scene.MaxHostMilliseconds:0.###} hostSlow={SessionMarkScanner.SweepTypeName(scene.SlowestHostType)}");
-                }
-                else if (MarkerPlacementDiagnostics.Enabled && ElapsedMilliseconds(started, Stopwatch.GetTimestamp()) >= 4.0)
-                    Logs.LogDebug("[NB] warmup slice exceeded 4 ms");
+                SessionMarkIndex.Tick(indexWindow, _recallInProgress);
             }
             catch (Exception exception)
             {
-                _warmupFailed = true;
-                SessionMarkScanner.InvalidateSceneSweep();
                 ReportReadFailure(exception);
             }
         }
+
+        if (!_recallInProgress && _phase == SessionMarkPhase.InLevel && DeferredCommands.Count > 0)
+            PumpDeferredCommands(now);
 
         if (_phase != SessionMarkPhase.InLevel && _phase != SessionMarkPhase.CaptureRecall)
         {
@@ -605,6 +837,13 @@ internal static class SessionMarkRuntime
 
             return;
         }
+
+        // Late entries and rollback snapshots are only re-resolved once this level's index settled with no host still
+        // pending: while the index is still building, a 256-entry queue would otherwise re-run a full-table scan per entry
+        // every 0.2 s without ever making progress, and a pending entry must not spend its attempts while unready.
+        if (!_recallInProgress && Pending.Count > 0 && now >= _pendingRetryAt
+            && SessionMarkIndex.Settled && SessionMarkIndex.PendingHosts == 0)
+            RetryPending(now);
 
         // Nothing is marked: no sample is taken and no marker is touched. A command that needs the placement for its own marks
         // takes the sample itself (see Execute), so a run without session marks costs one integer read per frame and nothing else.
@@ -670,6 +909,8 @@ internal static class SessionMarkRuntime
                     dimension = SessionMarkScanner.DimensionIndex(zone);
 
                 zoneId = zone != null ? zone.ID : SessionMarkVisibility.UnknownZone;
+                if (zone != null)
+                    SessionMarkIndex.NoteZone(zone);
             }
         }
         catch (Exception)
@@ -741,7 +982,7 @@ internal static class SessionMarkRuntime
             if ((work & SessionMarkFrameWork.RefreshRoster) != 0)
                 SteamSessionMarkLink.RefreshRoster();
 
-            if ((work & SessionMarkFrameWork.Poll) == 0 || (!SessionMarkScanner.SceneReady && !_warmupFailed))
+            if ((work & SessionMarkFrameWork.Poll) == 0)
                 return;
 
             if (Incoming.Count > 0)
@@ -778,6 +1019,7 @@ internal static class SessionMarkRuntime
         int unresolved = 0;
         int duplicate = 0;
         int unmarkable = 0;
+        int deferred = 0;
         int itemMarkers = 0;
         int facilityMarkers = 0;
         int pickupReceived = 0;
@@ -808,8 +1050,16 @@ internal static class SessionMarkRuntime
 
                 if (!SessionMarkScanner.TryResolve(item, out ItemMarkerBase marker, snapshot))
                 {
-                    unresolved++;
-                    Store.Remove(item.Id);
+                    // The instance may still be on its way into the index (a rebuild, a rejoin, a lagging native spawn). Keep
+                    // the entry for a bounded number of retries within this run; the queue is cleared by every nonce rotation,
+                    // rollback, new run, sharing disable and -R, so nothing old can be resurrected.
+                    if (Pending.Defer(item, true, false, 0))
+                        deferred++;
+                    else
+                    {
+                        unresolved++;
+                        Store.Remove(item.Id);
+                    }
                     continue;
                 }
 
@@ -820,6 +1070,7 @@ internal static class SessionMarkRuntime
                     // same batch is applied. It is counted apart from "unresolved": the entry did match a marker, the marker
                     // just cannot be lit right now.
                     unmarkable++;
+                    Pending.Remove(item.Id);
                     Store.Remove(item.Id);
                     continue;
                 }
@@ -835,6 +1086,7 @@ internal static class SessionMarkRuntime
             }
             catch (Exception exception)
             {
+                Pending.Remove(item.Id);
                 Store.Remove(item.Id);
                 ReportReadFailure(exception);
             }
@@ -843,7 +1095,103 @@ internal static class SessionMarkRuntime
         if (_receiveReceipts++ < 8)
             Logs.LogInfo($"[NB] receive: entries={batch.Items.Count} applied={applied} unresolved={unresolved} "
                 + $"duplicate={duplicate} unmarkable={unmarkable} items={itemMarkers} facilities={facilityMarkers} "
-                + $"pickupApplied/Received={pickupApplied}/{pickupReceived}");
+                + $"pickupApplied/Received={pickupApplied}/{pickupReceived}"
+                + $" deferred={deferred} pending={Pending.Count} pendingApplied={_pendingResolved}"
+                + $" pendingExpired={_pendingExpired} pendingLocal={_pendingLocal}");
+    }
+
+    /// <summary>
+    /// Bounded re-resolution of deferred entries (teammate entries and rollback snapshots). It runs on the main thread at
+    /// most once per <see cref="PendingRetrySeconds"/> and only while the queue is non-empty; each entry is answered
+    /// against one fresh marker snapshot and never resurrects a mark cleared by -R, a rollback or a new run.
+    /// </summary>
+    private static void RetryPending(float now)
+    {
+        _pendingRetryAt = now + PendingRetrySeconds;
+        if (Pending.Count == 0)
+            return;
+        // Same gate as the caller, kept here too so any other caller cannot re-introduce the unready scan storm.
+        if (!SessionMarkIndex.Settled || SessionMarkIndex.PendingHosts > 0)
+            return;
+
+        Pending.CopyTo(PendingBatch);
+        int batchCount = PendingBatch.Count;
+        int start = batchCount > 0 ? _pendingRetryCursor % batchCount : 0;
+        int limit = Math.Min(batchCount, MaxPendingResolutionsPerRetry);
+        List<ItemMarkerBase> snapshot = null;
+        for (int step = 0; step < limit; step++)
+        {
+            SessionMarkPendingQueue.Entry entry = PendingBatch[(start + step) % batchCount];
+            SessionMarkItem item = entry.Item;
+            ulong id = item.Id;
+
+            if (entry.FromReceived)
+            {
+                if (!Store.Contains(id))
+                {
+                    Pending.Remove(id);
+                    continue;
+                }
+                if (!Store.IsReceived(id))
+                {
+                    // A local scan took this entry over; it owns the mark now.
+                    Pending.Remove(id);
+                    _pendingLocal++;
+                    continue;
+                }
+            }
+
+            try
+            {
+                snapshot ??= ItemMarkerManager.SnapshotMarkers();
+                if (SessionMarkScanner.TryResolve(item, out ItemMarkerBase marker, snapshot))
+                {
+                    if (!IsMarkableHere(marker))
+                    {
+                        Pending.Remove(id);
+                        _pendingExpired++;
+                        if (entry.FromReceived && Store.IsReceived(id))
+                            Store.Remove(id);
+                        continue;
+                    }
+
+                    if (!entry.FromReceived)
+                    {
+                        if (entry.ReceivedAtCapture)
+                            Store.AddReceived(item);
+                        else
+                            Store.Add(item);
+                    }
+                    Highlight(marker, item, IsOtherZoneFacility(marker, item));
+                    Pending.Remove(id);
+                    _pendingResolved++;
+                    continue;
+                }
+            }
+            catch (Exception exception)
+            {
+                Pending.Remove(id);
+                if (entry.FromReceived && Store.IsReceived(id))
+                    Store.Remove(id);
+                ReportReadFailure(exception);
+                continue;
+            }
+
+            if (SessionMarkIndex.Settled && Pending.NoteFailed(id))
+            {
+                _pendingExpired++;
+                if (entry.FromReceived && Store.IsReceived(id))
+                    Store.Remove(id);
+            }
+        }
+        _pendingRetryCursor = batchCount > limit ? (start + limit) % batchCount : 0;
+        PendingBatch.Clear();
+
+        if (Pending.Count == 0 && _pendingResolved + _pendingExpired + _pendingLocal > 0 && _pendingSummaryLogged < 8)
+        {
+            _pendingSummaryLogged++;
+            Logs.LogInfo($"[NB] pending: applied={_pendingResolved} expired={_pendingExpired} local={_pendingLocal}");
+        }
     }
 
     /// <summary>
@@ -906,6 +1254,8 @@ internal static class SessionMarkRuntime
     {
         if (sync == null)
             return;
+
+        SessionMarkIndex.OnContainerOpened(sync);
 
         try
         {
@@ -972,6 +1322,11 @@ internal static class SessionMarkRuntime
         if (_recallInProgress || _phase == SessionMarkPhase.CaptureRecall)
             return;
 
+        // The command's scope ends with its level: a new epoch and an empty queue mean nothing queued here can ever run
+        // (or scan) in the next level, even if the transition did not rotate the nonce.
+        _commandContext++;
+        ClearDeferredCommands();
+
         try
         {
             bool inSession = SteamSessionMarkLink.ProbeScope();
@@ -998,12 +1353,20 @@ internal static class SessionMarkRuntime
         }
 
         // JoinedHub and DropIn also issue StartReceive but need not call OnRecallDone.
-        if (SessionMarkLifecycle.StartsRecall(command.operation == eBufferOperationType.RecallGameState,
-                command.operation == eBufferOperationType.StartReceive && command.type == eBufferType.Checkpoint))
+        bool checkpointReceive = command.operation == eBufferOperationType.StartReceive && command.type == eBufferType.Checkpoint;
+        if (SessionMarkLifecycle.StartsRecall(command.operation == eBufferOperationType.RecallGameState, checkpointReceive))
         {
-            // Stop accepting scans while the checkpoint is being restored.
+            // Stop accepting scans while the checkpoint is being restored; a command queued before the rollback belongs
+            // to the state the game is rewinding away from and must never run after it.
             _recallInProgress = true;
             Dispatch.DropPending();
+            ClearDeferredCommands();
+        }
+        else if (command.operation == eBufferOperationType.StartReceive)
+        {
+            // Rejoin / drop-in: let the bounded backfill re-walk the native sources so objects whose setup ran before this
+            // session are caught without a scene query.
+            SessionMarkIndex.RequestBackfill();
         }
     }
 
@@ -1036,6 +1399,9 @@ internal static class SessionMarkRuntime
         if (!SessionMarkLifecycle.RollbackRestores(captured != null))
             return;
 
+        // One marker snapshot for the whole restore (the old loop rebuilt it per entry), and any entry the rebuilt level
+        // has not registered yet is kept in the bounded pending queue instead of being dropped before the index is ready.
+        List<ItemMarkerBase> snapshot = ItemMarkerManager.SnapshotMarkers();
         for (int index = 0; index < captured.Length; index++)
         {
             SessionMarkItem item = captured[index];
@@ -1045,8 +1411,11 @@ internal static class SessionMarkRuntime
             // it, and no other entry is ever matched to a lookalike.
             try
             {
-                if (!SessionMarkScanner.TryResolve(item, out ItemMarkerBase marker))
+                if (!SessionMarkScanner.TryResolve(item, out ItemMarkerBase marker, snapshot))
+                {
+                    Pending.Defer(item, false, Store.ReceivedAtCapture((int)bufferType, item.Id), (int)bufferType);
                     continue;
+                }
 
                 if (Store.ReceivedAtCapture((int)bufferType, item.Id)) Store.AddReceived(item);
                 else Store.Add(item);
@@ -1076,9 +1445,9 @@ internal static class SessionMarkRuntime
         Store.BeginSession(CurrentRunToken());
         _recallInProgress = false;
         _factoryBuilt = false;
-        _warmupFailed = false;
         _shareReceipts = 0;
         _receiveReceipts = 0;
+        _deferReceipts = 0;
         // A new run is a new player placement: nothing of the previous one may answer for the next.
         _localView.Forget();
         Dispatch.DropPending();
@@ -1098,6 +1467,17 @@ internal static class SessionMarkRuntime
     private static void RotateNonce()
     {
         Dispatch.Rotate();
+        // A new random value invalidates everything that was waiting for an older one: partially received delivery
+        // assemblies, a queued command of the previous level/epoch and pending re-resolution (received entries and
+        // rollback restores) are all dropped, so nothing from before -R / a rollback / a new run / a level change /
+        // closing sharing can be resurrected or replayed.
+        Dispatch.DropPending();
+        _commandContext++;
+        ClearDeferredCommands();
+        Pending.Clear();
+        PendingBatch.Clear();
+        _pendingRetryCursor = 0;
+        _pendingRetryAt = 0f;
     }
 
     /// <summary>

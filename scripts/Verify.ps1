@@ -20,13 +20,13 @@ if ($UpstreamDir -ne '') { $testArgs += @('--upstream', $UpstreamDir) }
 if ($LASTEXITCODE -ne 0) { throw 'Automated tests failed' }
 
 Write-Output '--- package identity'
-$m = Get-Content (Join-Path $root 'Thunderstore\manifest.json') -Raw -Encoding UTF8 | ConvertFrom-Json
-if ($m.name -ne 'ItemMarkerProMax' -or $m.version_number -ne '1.5.3') { throw 'Package identity mismatch' }
-if (@($m.dependencies).Count -ne 2 -or $m.dependencies[0] -ne 'BepInEx-BepInExPack_GTFO-3.2.4' -or $m.dependencies[1] -ne 'HawChow-HawCore-1.1.8') { throw 'Package must depend on BepInExPack_GTFO 3.2.4 and HawChow-HawCore-1.1.8' }
+$m = Get-Content (Join-Path $root 'Thunderstore\manifest.json') -Raw | ConvertFrom-Json
+if ($m.name -ne 'ItemMarkerProMax' -or $m.version_number -ne '1.5.4') { throw 'Package identity mismatch' }
+if (@($m.dependencies).Count -ne 2 -or $m.dependencies[0] -ne 'BepInEx-BepInExPack_GTFO-3.2.4' -or $m.dependencies[1] -ne 'HawChow-HawCore-1.1.0') { throw 'Package must depend on BepInExPack_GTFO 3.2.4 and HawChow-HawCore-1.1.0' }
 Write-Output '--- shipped assets'
-$definitions = Get-Content (Join-Path $root 'Settings\ItemInLevelMarkerDefinitions.json') -Raw -Encoding UTF8 | ConvertFrom-Json -AsHashtable
+$definitions = Get-Content (Join-Path $root 'Settings\ItemInLevelMarkerDefinitions.json') -Raw | ConvertFrom-Json -AsHashtable
 if ($definitions.Count -ne 66) { throw "Expected 66 resource definitions, found $($definitions.Count)" }
-$designSpec = Get-Content (Join-Path $root 'scripts\icon-designs.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+$designSpec = Get-Content (Join-Path $root 'scripts\icon-designs.json') -Raw | ConvertFrom-Json
 $designs = @($designSpec.designs)
 if ($designs.Count -ne 43) { throw "Expected 43 icon designs, found $($designs.Count)" }
 $designFiles = @{}
@@ -57,7 +57,7 @@ $sourceNames = @($designFiles.Values | Sort-Object -Unique)
 Add-Type -AssemblyName System.Drawing
 $iconsRoot = Join-Path $root 'Assets\icons'
 $themeIconsTotal = 0
-$iconManifest = Get-Content (Join-Path $root 'reports\icon-themes\icon-manifest.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+$iconManifest = Get-Content (Join-Path $root 'reports\icon-themes\icon-manifest.json') -Raw | ConvertFrom-Json
 if ($iconManifest.model -ne 'Qwen-Image-2.1') { throw "Icon manifest model mismatch: $($iconManifest.model)" }
 if (@($iconManifest.designs).Count -ne 43) { throw 'Icon manifest must record all 43 designs' }
 $groups = @(Get-ChildItem $iconsRoot -Directory | ForEach-Object Name | Sort-Object)
@@ -67,9 +67,9 @@ foreach ($builtInGroup in $builtInGroups) {
     if ($groups -notcontains $builtInGroup) { throw "Built-in icon group missing: $builtInGroup" }
 }
 # Only a fresh cfg is seeded with the shipped default group (see the automated policy tests).
-$selectionSource = Get-Content (Join-Path $root 'Framework\IconGroupSelection.cs') -Raw -Encoding UTF8
+$selectionSource = Get-Content (Join-Path $root 'Framework\IconGroupSelection.cs') -Raw
 if ($selectionSource -notmatch 'DefaultGroup = "Helldivers2V2"') { throw 'The resolver default icon group must be Helldivers2V2' }
-$pluginSource = Get-Content (Join-Path $root 'Plugin.cs') -Raw -Encoding UTF8
+$pluginSource = Get-Content (Join-Path $root 'Plugin.cs') -Raw
 if ($pluginSource -notmatch 'ModuleConfig\.Bind\(SectionIcons, KeyIconGroup, boundIconGroupDefault, iconGroupDescription\)') { throw 'The IconGroup configuration must be bound on the HawCore global module config' }
 if ($pluginSource -match '(?<![A-Za-z0-9_])(Config\.Bind\(|Config\.SettingChanged|Config\.Reload\(\)|Config\.ConfigReloaded|base\.Config)') { throw 'BasePlugin.Config must not be used; bind the HawCore module config (ModuleConfig)' }
 if ($pluginSource -notmatch 'HawModule hawModule = HawSettings\.Register\(\s*ModuleId,\s*PluginInfo\.NAME,\s*"辅助"') { throw 'The mod must register the HawCore module entry with category 辅助' }
@@ -77,7 +77,7 @@ if ($pluginSource.IndexOf('ModuleConfig = hawModule.Config;') -gt $pluginSource.
 # The two new groups are locked to the package bytes they were copied from.
 $helldiversHashManifest = Join-Path $root 'tests\helldivers-icons.json'
 if (!(Test-Path $helldiversHashManifest)) { throw "Package hash baseline missing: $helldiversHashManifest" }
-$helldiversHashes = Get-Content $helldiversHashManifest -Raw -Encoding UTF8 | ConvertFrom-Json
+$helldiversHashes = Get-Content $helldiversHashManifest -Raw | ConvertFrom-Json
 
 foreach ($theme in $groups) {
     $themeDir = Join-Path $iconsRoot $theme
@@ -120,7 +120,7 @@ if ($legacyIcons.Count -ne 9) { throw "Expected the 9 preserved root icons, foun
 # the nine upstream root icons must keep their exact bytes, not just their count
 $legacyManifest = Join-Path $root 'tests\legacy-root-icons.json'
 if (!(Test-Path $legacyManifest)) { throw "Legacy root icon hash manifest missing: $legacyManifest" }
-$legacyExpected = Get-Content $legacyManifest -Raw -Encoding UTF8 | ConvertFrom-Json
+$legacyExpected = Get-Content $legacyManifest -Raw | ConvertFrom-Json
 $legacyActualNames = @($legacyIcons | ForEach-Object Name | Sort-Object)
 $legacyExpectedNames = @($legacyExpected.PSObject.Properties.Name | Sort-Object)
 if (Compare-Object -ReferenceObject $legacyExpectedNames -DifferenceObject $legacyActualNames) { throw 'Legacy root icon set changed' }
@@ -138,6 +138,9 @@ $icon = [Drawing.Image]::FromFile($iconPath)
 try { if ($icon.Width -ne 256 -or $icon.Height -ne 256) { throw 'Icon must be 256x256' } } finally { $icon.Dispose() }
 
 $dll = Join-Path $root 'bin\Release\ItemMarkerProMax.dll'
-"VERIFY=PASS;DEPENDENCIES=2;DEPENDENCY_LIST=BepInEx-BepInExPack_GTFO-3.2.4,HawChow-HawCore-1.1.8;DEFINITIONS=$($definitions.Count);GROUPS=$($groups.Count);BUILTIN_GROUPS=$($builtInGroups.Count);DEFAULT_GROUP=Helldivers2V2;THEME_ICONS=$themeIconsTotal;LEGACY_ROOT=$($legacyIcons.Count);ICON=PNG256x256RGBA"
+Write-Output '--- native alias gate'
+& (Join-Path $PSScriptRoot 'Verify-NativeAlias.ps1') -Dll $dll -GameDir $GameDir -DotnetExe $DotnetExe
+if ($LASTEXITCODE -ne 0) { throw 'Native alias gate failed' }
+"VERIFY=PASS;DEPENDENCIES=2;DEPENDENCY_LIST=BepInEx-BepInExPack_GTFO-3.2.4,HawChow-HawCore-1.1.0;DEFINITIONS=$($definitions.Count);GROUPS=$($groups.Count);BUILTIN_GROUPS=$($builtInGroups.Count);DEFAULT_GROUP=Helldivers2V2;THEME_ICONS=$themeIconsTotal;LEGACY_ROOT=$($legacyIcons.Count);ICON=PNG256x256RGBA"
 "DLL_SHA256=$((Get-FileHash $dll -Algorithm SHA256).Hash)"
 "DLL_FILEVERSION=$((Get-Item $dll).VersionInfo.FileVersion)"

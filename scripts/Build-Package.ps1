@@ -11,8 +11,7 @@ $root = Split-Path $PSScriptRoot -Parent
 
 $dll = Join-Path $root 'bin\Release\ItemMarkerProMax.dll'
 $packageFiles = Join-Path $root 'Thunderstore'
-$stageRoot = if ($env:PI_SCRATCH_DIR) { $env:PI_SCRATCH_DIR } else { [IO.Path]::GetTempPath() }
-$stage = Join-Path $stageRoot ('itemmarker-package-stage-' + [guid]::NewGuid().ToString('N'))
+$stage = Join-Path $env:PI_SCRATCH_DIR ('itemmarker-package-stage-' + [guid]::NewGuid().ToString('N'))
 $pluginStage = Join-Path $stage 'BepInEx\plugins\ItemMarkerProMax'
 
 New-Item -ItemType Directory -Path $pluginStage | Out-Null
@@ -28,11 +27,11 @@ foreach ($file in Get-ChildItem $stage -File -Recurse) {
     $rel = $file.FullName.Substring($stage.Length + 1).Replace('\', '/')
     if ($rel -notmatch $allowed) { throw "Unexpected package member: $rel" }
     if ($file.Extension -in '.md', '.json') {
-        if ((Get-Content $file.FullName -Raw -Encoding UTF8) -match '[A-Za-z]:\\|PI_SCRATCH_DIR') { throw 'Private absolute path in package text' }
+        if ((Get-Content $file.FullName -Raw) -match '[A-Za-z]:\\|PI_SCRATCH_DIR|AppData[\\/]') { throw 'Private absolute path in package text' }
     }
 }
 
-$packageVersion = (Get-Content (Join-Path $stage 'manifest.json') -Raw -Encoding UTF8 | ConvertFrom-Json).version_number
+$packageVersion = (Get-Content (Join-Path $stage 'manifest.json') -Raw | ConvertFrom-Json).version_number
 if (!$OutputFile) { $OutputFile = Join-Path $root ("artifacts\ItemMarkerProMax-$packageVersion.zip") }
 if (Test-Path $OutputFile) { throw 'Package exists; supply a different -OutputFile to preserve prior artifact' }
 [IO.Directory]::CreateDirectory((Split-Path ([IO.Path]::GetFullPath($OutputFile)))) | Out-Null
@@ -55,7 +54,7 @@ try {
     } finally { $zip.Dispose() }
 } finally { $stream.Dispose() }
 
-$check = Join-Path $stageRoot ('itemmarker-package-check-' + [guid]::NewGuid().ToString('N'))
+$check = Join-Path $env:PI_SCRATCH_DIR ('itemmarker-package-check-' + [guid]::NewGuid().ToString('N'))
 Expand-Archive $OutputFile $check
 $readback = Join-Path $check 'BepInEx\plugins\ItemMarkerProMax\ItemMarkerProMax.dll'
 if ((Get-FileHash $readback).Hash -ne (Get-FileHash $dll).Hash) { throw 'ZIP DLL hash mismatch' }
@@ -70,8 +69,8 @@ foreach ($member in $members) {
     if (!$stagedHashes.ContainsKey($rel)) { throw "ZIP member is not part of the staged tree: $rel" }
     if ((Get-FileHash $member.FullName -Algorithm SHA256).Hash -ne $stagedHashes[$rel]) { throw "ZIP member hash mismatch: $rel" }
 }
-$m = Get-Content (Join-Path $check 'manifest.json') -Raw -Encoding UTF8 | ConvertFrom-Json
-if ($m.name -ne 'ItemMarkerProMax' -or $m.version_number -ne $packageVersion -or @($m.dependencies).Count -ne 2 -or $m.dependencies[0] -ne 'BepInEx-BepInExPack_GTFO-3.2.4' -or $m.dependencies[1] -ne 'HawChow-HawCore-1.1.8') { throw 'Readback manifest mismatch' }
+$m = Get-Content (Join-Path $check 'manifest.json') -Raw | ConvertFrom-Json
+if ($m.name -ne 'ItemMarkerProMax' -or $m.version_number -ne $packageVersion -or @($m.dependencies).Count -ne 2 -or $m.dependencies[0] -ne 'BepInEx-BepInExPack_GTFO-3.2.4' -or $m.dependencies[1] -ne 'HawChow-HawCore-1.1.0') { throw 'Readback manifest mismatch' }
 if ((Get-FileHash (Join-Path $check 'manifest.json') -Algorithm SHA256).Hash -ne (Get-FileHash (Join-Path $packageFiles 'manifest.json') -Algorithm SHA256).Hash) { throw 'ZIP manifest differs from Thunderstore manifest' }
 
 "PACKAGE=$OutputFile"

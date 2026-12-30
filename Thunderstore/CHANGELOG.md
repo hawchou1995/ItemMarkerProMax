@@ -1,5 +1,13 @@
 # 更新日志
 
+## 1.5.4 — 2026-12-29
+
+- 修复加载阶段栈溢出风险：移除 `ItemInLevel.OnCustomDataUpdated` 基类与 3 个派生拾取物上重复新增的 Harmony 挂接，以及指向与 `ItemInLevel.OnCustomDataUpdated` 共享空桩的 `ItemReplicationManager.OnItemDeSpawn` 挂接及其无调用的索引方法；自定义数据更新继续由原有的 3 个派生补丁转发，经现有回调与索引实时可用性读取只处理一次；其余生命周期挂接、NB 线协议与身份规则不变。启动日志新增 `[DIAG] startup: harmony patchall begin/done` 与 `init complete` 打点，构建标识为 `[DIAG] build: 1.5.4-rc2 stack-safe custom-data hooks + marker-side bottom anchor + placement diagnostics`。
+- 进关加载和会话标记不再做全场景对象查找：物品、8 类设施、容器与区域改由原生生命周期事件维护索引，并在加载、回档、重连时按帧内时间预算从原生复制列表、已知容器和原生区域列表补漏。
+- NB 会话标记的本地显示、队友收发、跨区/跨维度、开箱、终端与聊天命令、回档恢复与线协议保持不变；无法立即匹配的条目改为有界重解析，不会因为索引尚未就绪而丢掉。
+- 每关输出一行 `[NB] index:` 诊断（来源计数、注册存量、累计耗时、单帧峰值、未就绪或错误），可与 1.5.3 的准备日志对照；不写物品名或玩家信息。
+- 反馈渠道：[qingju.me](https://qingju.me) ｜ 开黑语音频道：[小黑盒语音](https://chat.xiaoheihe.cn/in1wpsjd)。
+
 ## 1.5.3 — 2026-12-22
 
 - 降低进关加载阶段准备物品标记时的瞬间卡顿：同一帧不再连续创建多个标记，场景查找与标记创建分开处理，标记创建按每帧的时间预算逐步完成。

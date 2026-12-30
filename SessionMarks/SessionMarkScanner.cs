@@ -65,40 +65,12 @@ internal static class SessionMarkScanner
     internal static List<SessionMarkZoneInfo> ReadZones() => ReadZones(null);
 
     /// <summary>
-    /// Same live-zone read, also collecting the zone components from the one native query when the caller needs to resolve
-    /// the chosen zone component afterwards. Passing the list here avoids a second <c>FindObjectsOfType&lt;LG_Zone&gt;</c>
-    /// in the same explicit-zone command.
+    /// Same live-zone read, also collecting the zone components when the caller needs to resolve the chosen zone
+    /// component afterwards. The zones come from the native region list (<c>Builder.CurrentFloor.allZones</c>) and the
+    /// zones already observed through course nodes/setup - never from a scene query.
     /// </summary>
     internal static List<SessionMarkZoneInfo> ReadZones(List<LG_Zone> liveZones)
-    {
-        var zones = new List<SessionMarkZoneInfo>();
-        LG_Zone[] found = UnityEngine.Object.FindObjectsOfType<LG_Zone>();
-        if (found == null)
-            return zones;
-
-        for (int index = 0; index < found.Length; index++)
-        {
-            LG_Zone zone = found[index];
-            if (zone == null)
-                continue;
-
-            liveZones?.Add(zone);
-            int displayNumber = 0;
-            LG_NavInfo navInfo = zone.NavInfo;
-            if (navInfo != null)
-                displayNumber = navInfo.Number;
-
-            zones.Add(new SessionMarkZoneInfo(
-                displayNumber,
-                zone.Alias,
-                zone.AliasName,
-                zone.ID,
-                DimensionIndex(zone),
-                zone.IDinLayer));
-        }
-
-        return zones;
-    }
+        => SessionMarkIndex.ReadZones(liveZones);
 
     /// <summary>Finds the first live zone with this id in the components of one already-read zone list (no scene query).</summary>
     internal static LG_Zone FindZone(IReadOnlyList<LG_Zone> liveZones, int zoneId)
@@ -170,8 +142,8 @@ internal static class SessionMarkScanner
     /// <summary>
     /// Collects every instance the plan selects. The reference terminal worked from its own nine registries, which it built
     /// by enumerating the level; this scan works from the markers this mod creates for the very same instances, so the two
-    /// see the same universe - including an instance whose creation hook has not run yet, because
-    /// <see cref="EnsureSessionMarkHosts"/> runs first.
+    /// see the same universe - including an instance whose creation hook has not run yet, because the bounded index
+    /// Tick registers it before the scan reads the registered set.
     /// <para>
     /// An instance is taken when the plan selects it and when the zone it may belong to can be proven - by its course node
     /// or, exactly like the reference, by the <c>FloorItemLocation</c> text it carries. When the plan named another zone
@@ -190,9 +162,8 @@ internal static class SessionMarkScanner
         if (targetZone == null)
             return;
 
-        // One pass per command (never per frame): every live instance of a type the reference could mark gets this mod's
-        // marker, so the scan is not limited to the hosts whose creation hook happened to run first.
-        EnsureSessionMarkHosts();
+        // The command path only reads what the bounded index Tick has already registered; there is no scene query and no
+        // native list walk on the command path.
 
         // The zone the command answers for is read once here, not once per instance: the whole scan compares against this id and
         // this display number.
@@ -229,137 +200,12 @@ internal static class SessionMarkScanner
         }
     }
 
-    // The eight instance types the sweep must cover, in the exact order SweepScene walks them. Indexes are the only thing
-    // the per-slice bookkeeping keeps; the names are resolved once when the completion line is written.
-    private static readonly string[] SweepTypeNames =
-    {
-        "ItemInLevel",
-        "LG_ComputerTerminal",
-        "LG_HSU",
-        "LG_BulkheadDoorController_Core",
-        "LG_PowerGenerator_Core",
-        "LG_ResourceContainer_Storage",
-        "LG_WeakDoor",
-        "LG_SecurityDoor",
-    };
-
-    private static readonly Func<IEnumerable<SessionMarkSweepSlice>> CreateSweep = SweepScene;
-
-    internal static bool SceneReady => SceneIndex.SweptThisLevel;
-
-    /// <summary>Name of the type index carried by a <see cref="SessionMarkSweepSlice"/> ("none" when no slice ran).</summary>
-    internal static string SweepTypeName(int typeIndex)
-        => typeIndex >= 0 && typeIndex < SweepTypeNames.Length ? SweepTypeNames[typeIndex] : "none";
-
-    /// <summary>
-    /// Advances the factory warmup by exactly one slice (one native lookup or one paced host-creation batch). The call is
-    /// made from the host's Update on the Unity main thread; nothing here moves Unity API to another thread.
-    /// </summary>
-    internal static void WarmupStep()
-    {
-        if (!SceneReady)
-        {
-            SceneIndex.BeginWarmup();
-            SceneIndex.Advance(CreateSweep, finish: false);
-        }
-    }
-
-    private static void EnsureSessionMarkHosts()
-    {
-        bool levelLive = IsLevelLive();
-        SceneIndex.BeginCommand();
-        if (!SceneIndex.NeedsCommandSweep(levelLive))
-        {
-            SceneIndex.NoteSkippedSweep();
-            return;
-        }
-
-        // The command completes only whatever the factory warmup hasn't already done.
-        SceneIndex.Advance(CreateSweep, finish: true);
-    }
-
-    private static IEnumerable<SessionMarkSweepSlice> SweepScene()
-    {
-        foreach (var work in HostAll<ItemInLevel, ItemInLevel_Marker>(0)) yield return work;
-        foreach (var work in HostAll<LG_ComputerTerminal, LG_ComputerTerminal_Marker>(1)) yield return work;
-        foreach (var work in HostAll<LG_HSU, LG_HSU_Marker>(2)) yield return work;
-        foreach (var work in HostAll<LG_BulkheadDoorController_Core, LG_BulkheadDoorController_Marker>(3)) yield return work;
-        foreach (var work in HostAll<LG_PowerGenerator_Core, LG_PowerGenerator_Marker>(4)) yield return work;
-        foreach (var work in HostAll<LG_ResourceContainer_Storage, LG_ResourceContainer_Storage_Marker>(5)) yield return work;
-        foreach (var work in HostAll<LG_WeakDoor, LG_WeakDoor_Marker>(6)) yield return work;
-        foreach (var work in HostAll<LG_SecurityDoor, LG_SecurityDoor_Marker>(7)) yield return work;
-    }
-
-    /// <summary>
-    /// Whether the game is inside a running level right now. Only then is the level's sweep cached: while the level is
-    /// still being built every command sweeps, because that is the window in which instances are still appearing. A state
-    /// this machine cannot read answers "not live", i.e. the safe direction (sweep instead of reuse).
-    /// </summary>
-    private static bool IsLevelLive()
-    {
-        try
-        {
-            return GameStateManager.CurrentStateName is eGameStateName.InLevel or eGameStateName.Slim;
-        }
-        catch (Exception)
-        {
-            return false;
-        }
-    }
-
-    /// <summary>
-    /// Indexes one instance type: a native <c>FindObjectsOfType</c> lookup is its own slice, and marker hosting happens in
-    /// later slices that never share a frame with a lookup. A host slice stops once the pacer's time budget / host cap /
-    /// instance cap is reached, so a slow marker creation cannot pile another one onto the same frame. Coverage, the
-    /// already-hosted skip (<see cref="Host{TMarker}"/>) and the security-door locks skip are unchanged.
-    /// </summary>
-    private static IEnumerable<SessionMarkSweepSlice> HostAll<TInstance, TMarker>(int typeIndex)
-        where TInstance : Component where TMarker : ItemMarkerBase
-    {
-        long lookupStarted = Stopwatch.GetTimestamp();
-        TInstance[] found = UnityEngine.Object.FindObjectsOfType<TInstance>();
-        long lookupTicks = Stopwatch.GetTimestamp() - lookupStarted;
-        // The native query is one frame's work, separate from component creation: yielding here ends this frame's slice.
-        yield return new SessionMarkSweepSlice(SessionMarkSweepSliceKind.Lookup, typeIndex, 0, 0, lookupTicks);
-        if (found == null || found.Length == 0)
-            yield break;
-
-        bool skipLockedSecurityDoors = typeof(TMarker) == typeof(LG_SecurityDoor_Marker);
-        int index = 0;
-        while (index < found.Length)
-        {
-            long sliceStarted = Stopwatch.GetTimestamp();
-            int examined = 0;
-            int added = 0;
-            while (index < found.Length)
-            {
-                TInstance instance = found[index++];
-                examined++;
-                if (instance != null && skipLockedSecurityDoors
-                    && instance.GetComponent<LG_SecurityDoor_Locks_Marker>() != null)
-                {
-                    // A security door the locks marker already owns is not hosted twice.
-                }
-                else if (Host<TMarker>(instance))
-                {
-                    added++;
-                }
-
-                if (!SessionMarkWarmupPacer.ContinueHostSlice(examined, added, Stopwatch.GetTimestamp() - sliceStarted))
-                    break;
-            }
-
-            long sliceTicks = Stopwatch.GetTimestamp() - sliceStarted;
-            yield return new SessionMarkSweepSlice(SessionMarkSweepSliceKind.Host, typeIndex, examined, added, sliceTicks);
-        }
-    }
-
     /// <summary>
     /// Gives one instance this mod's marker if it does not carry one yet, and answers whether it created one. An instance
     /// that already refused a marker of this type this level is not asked again (see <see cref="SessionMarkUnhostable"/>),
-    /// so the sweep of a level can never add and destroy one component per command.
+    /// so the index can never add and destroy one component per frame or per command.
     /// </summary>
-    private static bool Host<TMarker>(Component instance) where TMarker : ItemMarkerBase
+    internal static bool Host<TMarker>(Component instance) where TMarker : ItemMarkerBase
     {
         if (instance == null)
             return false;
@@ -443,6 +289,8 @@ internal static class SessionMarkScanner
         AIG_CourseNode node = PlacementNodeOf(item, terminalItem, out SessionMarkNodeSource placementSource);
 
         LG_Zone zone = node != null ? node.m_zone : null;
+        if (zone != null)
+            SessionMarkIndex.NoteZone(zone);
         bool nodePlacementKnown = node != null && zone != null;
         bool originZone = nodePlacementKnown && zone.ID == targetZoneId;
         // The floor text is only consulted when this machine cannot place the instance at all: a real node wins over the text in
@@ -500,6 +348,8 @@ internal static class SessionMarkScanner
             node = SessionMarkFacilityNode.AreaOf(marker);
 
         LG_Zone zone = node != null ? node.m_zone : null;
+        if (zone != null)
+            SessionMarkIndex.NoteZone(zone);
         bool nodePlacementKnown = zone != null;
         bool originZone = nodePlacementKnown && zone.ID == targetZoneId;
         // The floor text is read only for an instance this machine cannot place at all: a real node wins over the text in
@@ -1346,37 +1196,28 @@ internal static class SessionMarkScanner
     // command for the rest of the run (see SessionMarkUnhostable).
     private static readonly SessionMarkUnhostable Unhostable = new();
 
-    // The bounded scene walk of this level: one sweep, then every later command of the same level reuses it (see
-    // SessionMarkSceneIndex). Its counters are what a diagnostics run reports per command.
-    private static readonly SessionMarkSceneIndex SceneIndex = new();
-
-    /// <summary>
-    /// The sweep counters of this level, for the optional command diagnostic. It is a read-only snapshot: the numbers are
-    /// cumulative for the level and are reset by <see cref="ForgetPerLevelState"/>.
-    /// </summary>
-    internal static SessionMarkSceneIndex SceneIndexSnapshot => SceneIndex;
+    /// <summary>Whether this instance already refused a marker of this type this level.</summary>
+    internal static bool IsUnhostable(int instanceId) => Unhostable.Contains(instanceId);
 
     /// <summary>
     /// Drops everything that only makes sense inside one level: the local ordinals of the containers of that level, the
-    /// instances that refused a marker there, and the level's one scene sweep. Called when an expedition or a level starts,
-    /// so a reused native handle or a reused instance id can never leak an answer from the previous level into this one -
-    /// and so the first command of the new level sweeps again.
+    /// instances that refused a marker there, and the event-maintained host index. Called when an expedition or a level
+    /// starts, so a reused native handle or a reused instance id can never leak an answer from the previous level into
+    /// this one.
     /// </summary>
     internal static void ForgetPerLevelState()
     {
         LocalOrdinals.Clear();
         Unhostable.Clear();
-        SceneIndex.Invalidate();
+        SessionMarkIndex.ResetLevel();
         _slotUnresolvedLogged = false;
     }
 
     /// <summary>
-    /// Drops the level's one scene sweep and nothing else. A rollback rebuilds the instances of the current level, so the
-    /// sweep of this level no longer describes what is in the scene; the next command has to walk it again. The two maps the
-    /// scan keeps for exact identification are deliberately left alone: the local ordinals of the container items and the
-    /// instances that refused a marker still belong to this level and are exactly what a checkpoint needs to find each item
-    /// again - clearing them here would lose the identity of the very entries the rollback is restoring. Read-only for
-    /// everything else: no mark, no store entry and no marker is touched.
+    /// A rollback rebuilt the instances of the current level. The two maps the scan keeps for exact identification are
+    /// deliberately left alone (the local ordinals of the container items and the instances that refused a marker still
+    /// belong to this level and are exactly what a checkpoint needs); the index keeps live entries and re-walks its
+    /// native sources through the bounded per-frame backfill. Read-only for marks, store entries and markers.
     /// </summary>
-    internal static void InvalidateSceneSweep() => SceneIndex.Invalidate();
+    internal static void InvalidateSceneSweep() => SessionMarkIndex.InvalidateForRollback();
 }

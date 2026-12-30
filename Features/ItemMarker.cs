@@ -102,14 +102,6 @@ namespace Hikaria.ItemMarker.Features
             Logs.LogInfo($"Marker appearance multipliers applied: OpacityMultiplier={MarkerVisualPolicy.OpacityMultiplier:0.###}, IconScaleMultiplier={MarkerVisualPolicy.IconScaleMultiplier:0.###}.");
         }
 
-        public override void OnGameStateChanged(int state)
-        {
-            if (state != (int)eGameStateName.InLevel)
-                return;
-
-            ItemMarkerManager.SearchGameObject();
-        }
-
         public override void OnGameDataInitialized()
         {
             ItemInLevel_Marker.OnGameDataInitialized();
@@ -260,6 +252,8 @@ namespace Hikaria.ItemMarker.Features
                 var itemInLevel = __result?.TryCast<ItemInLevel>();
                 if (itemInLevel == null)
                     return;
+
+                SessionMarkIndex.RegisterItem(itemInLevel, SessionMarkIndexSource.Spawn);
 
                 if (itemInLevel.GetComponent<ItemInLevel_Marker>() == null)
                     itemInLevel.gameObject.AddComponent<ItemInLevel_Marker>().SetupNavMarker(itemInLevel);

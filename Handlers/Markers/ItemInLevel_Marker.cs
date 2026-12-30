@@ -2,6 +2,7 @@ using AIGraph;
 using GameData;
 using Hikaria.ItemMarker.Framework;
 using Hikaria.ItemMarker.Managers;
+using Hikaria.ItemMarker.SessionMarks;
 using Il2CppInterop.Runtime.Attributes;
 using LevelGeneration;
 using Player;
@@ -499,6 +500,7 @@ namespace Hikaria.ItemMarker.Handlers.Markers
         [HideFromIl2Cpp]
         public void OnItemStateChange(ePickupItemStatus status, pPickupPlacement placement, PlayerAgent playerAgent, bool isRecall)
         {
+            SessionMarkIndex.OnItemStateChanged(m_item, status);
             if (status == ePickupItemStatus.PlacedInLevel)
             {
                 IsPlacedInLevel = true;
@@ -514,6 +516,7 @@ namespace Hikaria.ItemMarker.Handlers.Markers
         [HideFromIl2Cpp]
         public void OnItemCustomDataUpdate(pItemData_Custom custom)
         {
+            SessionMarkIndex.OnItemCustomData(m_item, custom.ammo, custom.byteState);
             UpdateItemUsesLeft();
 
             if (m_itemSlot != InventorySlot.InLevelCarry)
@@ -913,7 +916,7 @@ namespace Hikaria.ItemMarker.Handlers.Markers
         /// rules and a put-back item becomes eligible again exactly the way the mod already treats it.
         /// </summary>
         [HideFromIl2Cpp]
-        internal override bool SessionMarkEligible => IsPlacedInLevel;
+        internal override bool SessionMarkEligible => IsPlacedInLevel && SessionMarkIndex.IsItemAvailable(m_item);
 
         private ItemInLevel m_item;
 

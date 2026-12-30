@@ -80,29 +80,6 @@ namespace Hikaria.ItemMarker.Managers
             ClassInjector.RegisterTypeInIl2Cpp<LG_ResourceContainer_Storage_Marker>();
         }
 
-        internal static void SearchGameObject()
-        {
-            foreach (var type in _typesToInspect)
-            {
-                foreach (var obj in UnityEngine.Object.FindObjectsOfType(type))
-                {
-                    var target = obj.Cast<Component>();
-                    if (target.GetComponent<ItemMarkerBase>() == null)
-                    {
-                        target.gameObject.AddComponent(_itemMarkers[type]).Cast<ItemMarkerBase>().SetupNavMarker(target);
-                    }
-                }
-            }
-        }
-
-        public static void RegisterItemMarker<C, T>() where C : Component where T : ItemMarkerBase
-        {
-            var il2CppType = Il2CppType.Of<C>(true);
-            _typesToInspect.Add(il2CppType);
-            ClassInjector.RegisterTypeInIl2Cpp<T>();
-            _itemMarkers.Add(il2CppType, Il2CppType.Of<T>(true));
-        }
-
         internal static void RegisterItemMarker(ItemMarkerBase marker)
         {
             _allItemMarkers.Add(marker);
@@ -370,8 +347,6 @@ namespace Hikaria.ItemMarker.Managers
             }
         }
 
-        private static readonly Dictionary<Il2CppSystem.Type, Il2CppSystem.Type> _itemMarkers = new();
-        private static readonly HashSet<Il2CppSystem.Type> _typesToInspect = new();
         private static readonly Dictionary<int, HashSet<ItemMarkerBase>> _terminalItemMarkers = new();
         private static readonly HashSet<ItemMarkerBase> _allItemMarkers = new();
         // Markers that carry a session (NB) mark right now. Kept separately from _allItemMarkers so a reset touches exactly the
