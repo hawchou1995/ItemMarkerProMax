@@ -1,24 +1,24 @@
 #!/usr/bin/env python3
-"""Read-only offline verifier for the native material-index run logs (currently 1.5.5 + retained 1.5.4-rc2 contract).
+"""Read-only offline verifier for the native material-index run logs (currently 1.5.6 + retained 1.5.4-rc2 contract).
 
 Each BepInEx log is classified by the ItemMarkerProMax build that actually loaded. A single log can show an
 independent sender sample or a complete receiver sample, but the logs carry no match/round identifier and no
 batch identifier, so two logs alone never prove they came from two ends of the same match or from the same
 batch. The overall verdict therefore stays UNVERIFIED unless the caller supplies explicit externally verified
 pair correspondence (--confirmed-pair REF):
-  * PASS   only with --confirmed-pair, two distinct non-derived logs both loaded >= 1.5.5, each with a ready
+  * PASS   only with --confirmed-pair, two distinct non-derived logs both loaded >= 1.5.6, each with a ready
            [NB] index: in the same load cycle as a real InLevel entry, one independent sender sample
            ([NB] share: addressed>0 queued>0), one complete receiver sample ([NB] receive: entries fully
            accounted for, applied>0, no unresolved/unmarkable/expired/pending residue, pickup match), both
            with HitchRadar, no ItemMarkerProMax error/exception, and in the latest load cycle an ordered
            ItemMarkerProMax startup sequence: harmony patchall begin -> harmony patchall done ->
-           [DIAG] build: 1.5.5 paced NB visibility + stack-safe custom-data hooks + marker-side bottom anchor
-           + placement diagnostics -> ItemMarkerProMax 1.5.5 loaded -> [DIAG] startup: init complete.
-           The build marker must correspond strictly to the version that actually loaded: 1.5.5 requires
-           that exact 1.5.5 marker, and the retained 1.5.4-rc2 contract (used by the legacy self-test cases)
+           [DIAG] build: 1.5.6 paced NB visibility + stack-safe custom-data hooks + marker-side bottom anchor
+           + placement diagnostics -> ItemMarkerProMax 1.5.6 loaded -> [DIAG] startup: init complete.
+           The build marker must correspond strictly to the version that actually loaded: 1.5.6 requires
+           that exact 1.5.6 marker, and the retained 1.5.4-rc2 contract (used by the legacy self-test cases)
            requires 1.5.4-rc2. A missing marker (init never completed) cannot pass; markers from another
            logger, out-of-order markers, mixed loading/loaded/build versions, or an old candidate build
-           marker (e.g. 1.5.4-rc1, or 1.5.4-rc2 under a 1.5.5 target) fail; earlier load cycles are never
+           marker (e.g. 1.5.4-rc1, or 1.5.4-rc2 under a 1.5.6 target) fail; earlier load cycles are never
            credited to the latest cycle.
   * UNVERIFIED (exit 2): incomplete evidence or incomplete init (startup_incomplete_init /
           startup_not_reached_init_complete), a partial receiver, deferred/expired/pending residue,
@@ -43,7 +43,7 @@ import re
 import sys
 from pathlib import Path
 
-EXPECTED_NEW = (1, 5, 5)
+EXPECTED_NEW = (1, 5, 6)
 OLD_BASELINE = (1, 5, 3)
 LEGACY_RC2 = (1, 5, 4)
 
@@ -60,7 +60,7 @@ STARTUP_BEGIN = "[DIAG] startup: harmony patchall begin"
 STARTUP_DONE = "[DIAG] startup: harmony patchall done"
 STARTUP_INIT = "[DIAG] startup: init complete"
 BUILD_154_RC2 = "[DIAG] build: 1.5.4-rc2"
-BUILD_155 = ("[DIAG] build: 1.5.5 paced NB visibility + stack-safe custom-data hooks "
+BUILD_156 = ("[DIAG] build: 1.5.6 scan/share prep trim + paced NB visibility + stack-safe custom-data hooks "
              "+ marker-side bottom anchor + placement diagnostics")
 
 
@@ -68,7 +68,7 @@ def build_marker_matches(version: tuple[int, ...] | None, text: str) -> bool:
     if version == LEGACY_RC2:
         return BUILD_154_RC2 in text
     if version == EXPECTED_NEW:
-        return text.strip() == BUILD_155
+        return text.strip() == BUILD_156
     return False
 
 
@@ -683,11 +683,11 @@ def build_self_test_fixtures() -> dict[str, str]:
              build: str | None = None) -> str:
         loading = f"[Info   :   BepInEx] Loading [ItemMarkerProMax {loading_version or version}]\n"
         loaded = f"[Info   :ItemMarkerProMax] ItemMarkerProMax {version} loaded\n"
-        if version not in ("1.5.4", "1.5.5"):
+        if version not in ("1.5.4", "1.5.6"):
             return loading + loaded
         if build is None:
             build = (BUILD_154_RC2 + " stack-safe custom-data hooks + marker-side bottom anchor + placement diagnostics"
-                     if version == "1.5.4" else BUILD_155)
+                     if version == "1.5.4" else BUILD_156)
         begin = "[Info   :ItemMarkerProMax] [DIAG] startup: harmony patchall begin\n"
         done = "[Info   :ItemMarkerProMax] [DIAG] startup: harmony patchall done\n"
         build_line = f"[Info   :ItemMarkerProMax] {build}\n"
@@ -780,31 +780,31 @@ def build_self_test_fixtures() -> dict[str, str]:
         "[Info   :   BepInEx] Loading [ItemMarkerProMax 1.5.4]\n"
         "[Info   :ItemMarkerProMax] Localization: 3 generic texts read from the archived JSON\n"
     )
-    sender_155 = head("1.5.5") + in_level("host") + index_ready + share
-    receiver_155 = head("1.5.5") + in_level("client") + index_ready + receive_complete + (
+    sender_155 = head("1.5.6") + in_level("host") + index_ready + share
+    receiver_155 = head("1.5.6") + in_level("client") + index_ready + receive_complete + (
         "[Info   :ItemMarkerProMax] [NB] pending: applied=0 expired=0 local=0\n"
     )
     echo_receive = (
         "[Info   :ItemMarkerProMax] [NB] receive: entries=26 applied=0 unresolved=0 duplicate=26 unmarkable=0 items=0 facilities=0 "
         "pickupApplied/Received=0/{received} deferred=0 pending=0 pendingApplied=0 pendingExpired=0 pendingLocal=0\n"
     )
-    receiver_155_echo = head("1.5.5") + in_level("client") + index_ready + echo_receive.format(received=10)
-    receiver_155_echo_overage = head("1.5.5") + in_level("client") + index_ready + echo_receive.format(received=27)
-    receiver_155_mixed_dup = head("1.5.5") + in_level("client") + index_ready + (
+    receiver_155_echo = head("1.5.6") + in_level("client") + index_ready + echo_receive.format(received=10)
+    receiver_155_echo_overage = head("1.5.6") + in_level("client") + index_ready + echo_receive.format(received=27)
+    receiver_155_mixed_dup = head("1.5.6") + in_level("client") + index_ready + (
         "[Info   :ItemMarkerProMax] [NB] receive: entries=26 applied=1 unresolved=0 duplicate=25 unmarkable=0 items=1 facilities=0 "
         "pickupApplied/Received=0/10 deferred=0 pending=0 pendingApplied=0 pendingExpired=0 pendingLocal=0\n"
     )
-    sender_155_rc2_build = head("1.5.5", build=(
+    sender_155_rc2_build = head("1.5.6", build=(
         BUILD_154_RC2 + " stack-safe custom-data hooks + marker-side bottom anchor + placement diagnostics"
     )) + in_level("host") + index_ready + share
-    sender_155_rc1_build = head("1.5.5", "old_rc1") + in_level("host") + index_ready + share
-    sender_155_wrong_suffix = head("1.5.5", build=BUILD_155 + " extra") + in_level("host") + index_ready + share
-    sender_155_mixed_loading = head("1.5.5", loading_version="1.5.4") + in_level("host") + index_ready + share
-    sender_155_out_of_order = head("1.5.5", "out_of_order") + in_level("host") + index_ready + share
-    sender_155_foreign_logger = head("1.5.5", "foreign_logger") + in_level("host") + index_ready + share
-    sender_155_not_reached_init = head("1.5.5", "not_reached_init") + in_level("host") + index_ready + share
+    sender_155_rc1_build = head("1.5.6", "old_rc1") + in_level("host") + index_ready + share
+    sender_155_wrong_suffix = head("1.5.6", build=BUILD_156 + " extra") + in_level("host") + index_ready + share
+    sender_155_mixed_loading = head("1.5.6", loading_version="1.5.4") + in_level("host") + index_ready + share
+    sender_155_out_of_order = head("1.5.6", "out_of_order") + in_level("host") + index_ready + share
+    sender_155_foreign_logger = head("1.5.6", "foreign_logger") + in_level("host") + index_ready + share
+    sender_155_not_reached_init = head("1.5.6", "not_reached_init") + in_level("host") + index_ready + share
     sender_155_reloaded_incomplete = sender_155 + (
-        "[Info   :   BepInEx] Loading [ItemMarkerProMax 1.5.5]\n"
+        "[Info   :   BepInEx] Loading [ItemMarkerProMax 1.5.6]\n"
         "[Info   :ItemMarkerProMax] Localization: 3 generic texts read from the archived JSON\n"
     )
     return {

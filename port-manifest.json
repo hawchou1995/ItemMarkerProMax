@@ -1,5 +1,5 @@
 {
-  "port": "ItemMarkerProMax 1.5.5",
+  "port": "ItemMarkerProMax 1.5.6",
   "upstream": {
     "repository": "https://github.com/Mamizu1028/GTFO_ItemMarker.git",
     "commit": "5b147221326d48402a874e2f625c63f6ef15b871",
@@ -359,8 +359,8 @@
       "upstream": "Hikaria.ItemMarker/PluginInfo.cs",
       "local": "PluginInfo.cs",
       "upstreamSha256": "FF743D6715F8698B072E0935B3369F9C576E7C1139778A6A295C149B328C20B7",
-      "localSha256": "185E5DD7234249C2D7962DFFDFD1BC6FC631C643BA6ABAC9DF0ADC28ED60838D",
-      "adaptation": "rewritten: TheArchive module identity -> BepInEx plugin identity (GUID QingJu.ItemMarkerProMax, VERSION 1.5.5; hard dependency HawChow.HawCore >=1.1.0)"
+      "localSha256": "14F0A5A91121865F34E4F58D4CF28976AEEF0F8B11DF85FA32032139FAE47241",
+      "adaptation": "rewritten: TheArchive module identity -> BepInEx plugin identity (GUID QingJu.ItemMarkerProMax, VERSION 1.5.6; hard dependency HawChow.HawCore >=1.1.0)"
     }
   ],
   "patchTargets": {

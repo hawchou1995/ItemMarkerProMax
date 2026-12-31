@@ -268,7 +268,9 @@ internal static class SessionMarkScanner
             return;
 
         LG_GenericTerminalItem terminalItem = TerminalItemOf(marker);
-        SessionMarkItemFacts facts = ReadFacts(item, terminalItem != null ? terminalItem.TerminalItemKey : null);
+        // The class facts (pickup components and terminal key) classify first; the display names are read later, and
+        // only when the query/selection or the key hash really needs them (see below).
+        SessionMarkItemFacts facts = ReadClassFacts(item, terminalItem != null ? terminalItem.TerminalItemKey : null);
 
         SessionMarkCategory? classified = SessionMarkFilters.Classify(facts);
         if (classified == null)
@@ -291,8 +293,9 @@ internal static class SessionMarkScanner
         LG_Zone zone = node != null ? node.m_zone : null;
         if (zone != null)
             SessionMarkIndex.NoteZone(zone);
+        int zoneId = zone != null ? zone.ID : targetZoneId;
         bool nodePlacementKnown = node != null && zone != null;
-        bool originZone = nodePlacementKnown && zone.ID == targetZoneId;
+        bool originZone = nodePlacementKnown && zoneId == targetZoneId;
         // The floor text is only consulted when this machine cannot place the instance at all: a real node wins over the text in
         // SessionMarkParity.ProvenZone, so reading the text first would be a native read whose answer is thrown away.
         bool floorProves = !nodePlacementKnown && FloorLocationProvesZone(terminalItem, targetZoneNumber);
@@ -304,6 +307,19 @@ internal static class SessionMarkScanner
         int nodeDimension = node != null ? DimensionIndex(node) : -1;
         bool dimensionContradicts = nodePlacementKnown && !originZone && targetDimension >= 0 && nodeDimension >= 0
             && nodeDimension != targetDimension;
+        // Placement alone already refuses every other zone and every other floor for an item (see IsDisplayed): the
+        // display names and keys are not read for them.
+        if (!zoneProven || dimensionContradicts)
+            return;
+
+        // The word selection and the key hash are the only readers of the public / archetype names: a bare NB (-A)
+        // with a non-empty terminal key never needs them, so they are read only when one of them really can be used.
+        if (!plan.All || string.IsNullOrEmpty(facts.Key))
+        {
+            facts = new SessionMarkItemFacts(facts.IsConsumable, facts.IsResourcePack, facts.IsCarryKey, facts.Key,
+                SafeName(item, true), SafeName(item, false));
+        }
+
         if (!SessionMarkParity.IsDisplayed(plan, new SessionMarkParity.SessionMarkCandidate(
                 kind, facts.Key, facts.PublicName, facts.Archetype, null,
                 crossZone, zoneProven, dimensionContradicts)))
@@ -316,8 +332,9 @@ internal static class SessionMarkScanner
         SessionMarkIdentityKind identityKind = Identify(item, facts, out ulong keyHash, out int slot, out ulong instance);
 
         bool identified = SessionMarkItemPlacement.IdentifiedForSharing(placementSource, zone != null, identityKind);
+        int zoneNumber = zone == null || zoneId == targetZoneId ? targetZoneNumber : DisplayNumber(zone);
         results.Add(BuildTarget(
-            marker, kind, node, targetZone, targetZoneNumber, targetZoneId, targetDimension,
+            marker, kind, node, targetZone, zoneId, zoneNumber, targetDimension, nodeDimension,
             keyHash, slot, instance, identityKind, false, identified));
     }
 
@@ -350,16 +367,21 @@ internal static class SessionMarkScanner
         LG_Zone zone = node != null ? node.m_zone : null;
         if (zone != null)
             SessionMarkIndex.NoteZone(zone);
+        int zoneId = zone != null ? zone.ID : targetZoneId;
         bool nodePlacementKnown = zone != null;
-        bool originZone = nodePlacementKnown && zone.ID == targetZoneId;
+        bool originZone = nodePlacementKnown && zoneId == targetZoneId;
         // The floor text is read only for an instance this machine cannot place at all: a real node wins over the text in
         // SessionMarkParity.ProvenZone, so reading it first would be a native read whose answer is thrown away.
         bool floorProves = !nodePlacementKnown && FloorLocationProvesZone(TerminalItemOf(marker), targetZoneNumber);
         bool zoneProven = SessionMarkParity.ProvenZone(nodePlacementKnown, originZone, floorProves);
         // Same guard as the item path: an unreadable dimension is not a contradiction, and a real node on another floor is.
-        int facilityDimension = node != null ? DimensionIndex(node) : -1;
+        // The dimension is read only where it can decide something: another zone's floor or a selected target (BuildTarget).
+        int facilityDimension = nodePlacementKnown && !originZone && targetDimension >= 0 ? DimensionIndex(node) : -1;
         bool dimensionContradicts = nodePlacementKnown && !originZone && targetDimension >= 0 && facilityDimension >= 0
             && facilityDimension != targetDimension;
+        // Placement alone already refuses this instance (see IsDisplayed): its key and title are not read for it.
+        if (!zoneProven || dimensionContradicts)
+            return;
 
         FacilityText(marker, out string key, out string title);
         if (!SessionMarkParity.IsDisplayed(plan, new SessionMarkParity.SessionMarkCandidate(
@@ -370,7 +392,8 @@ internal static class SessionMarkScanner
         ulong keyHash = SessionMarkKeys.HashFirst(key, title, null);
         ulong instance = 0UL;
         SessionMarkIdentityKind identityKind = SessionMarkIdentityKind.None;
-        if (nodePlacementKnown && keyHash != 0UL && TryFacilityIdentity(marker, out ulong placed))
+        bool hasPlacement = TryFacilityIdentity(marker, out ulong placed);
+        if (nodePlacementKnown && keyHash != 0UL && hasPlacement)
         {
             instance = placed;
             identityKind = SessionMarkIdentityKind.PlacedBlock;
@@ -379,12 +402,13 @@ internal static class SessionMarkScanner
         {
             // Unprovable identity: the mark is still shown here, it only never travels. The position it does carry is
             // what lets a checkpoint find that very instance again.
-            TryFacilityIdentity(marker, out instance);
+            instance = hasPlacement ? placed : 0UL;
         }
 
         bool identified = SessionMarkParity.IdentifiedForSharing(nodePlacementKnown, identityKind);
+        int zoneNumber = zone == null || zoneId == targetZoneId ? targetZoneNumber : DisplayNumber(zone);
         results.Add(BuildTarget(
-            marker, kind, node, null, targetZoneNumber, targetZoneId, targetDimension,
+            marker, kind, node, null, zoneId, zoneNumber, targetDimension, facilityDimension,
             keyHash, -1, instance, identityKind, crossZone, identified));
     }
 
@@ -401,9 +425,10 @@ internal static class SessionMarkScanner
         SessionMarkTargetKind kind,
         AIG_CourseNode node,
         LG_Zone targetZone,
-        int targetZoneNumber,
-        int targetZoneId,
+        int zoneId,
+        int zoneNumber,
         int targetDimension,
+        int nodeDimension,
         ulong keyHash,
         int slot,
         ulong instance,
@@ -411,17 +436,20 @@ internal static class SessionMarkScanner
         bool crossZone,
         bool identified)
     {
-        LG_Zone zone = node != null ? node.m_zone : null;
         // The marker paints with this pair when the instance's own node cannot prove where it lives, so it is the proven
-        // zone and that zone's dimension - never the number the player typed and never the query's own dimension. The zone id
-        // is the one the command read once, so a target never pays a native read of its own.
-        int provenDimension = node != null ? DimensionIndex(node) : DimensionIndex(targetZone);
+        // zone and that zone's dimension - never the number the player typed and never the query's own dimension. The zone
+        // id, display number, dimension and node id are the ones the collector already read for this target, so a
+        // selected target never pays a second native read of any of them.
+        int provenDimension = node != null
+            ? (nodeDimension >= 0 ? nodeDimension : DimensionIndex(node))
+            : DimensionIndex(targetZone);
+        int nodeId = node != null ? node.NodeID : 0;
         return new SessionMarkTarget
         {
             Data = new SessionMarkItem(
-                zone != null ? DisplayNumber(zone) : targetZoneNumber,
-                zone != null ? zone.ID : targetZoneId,
-                node != null ? node.NodeID : 0,
+                zoneNumber,
+                zoneId,
+                nodeId,
                 provenDimension >= 0 ? provenDimension : targetDimension,
                 keyHash,
                 slot,
@@ -434,7 +462,7 @@ internal static class SessionMarkScanner
             // mark and its local visibility and is simply never put on the wire - the receiver could not tell it from an
             // entry without a node. A zone id of 0 (the spawn area) is a real zone and is not affected.
             Identified = identified && provenDimension >= 0
-                && SessionMarkItemPlacement.CanTravelWithNode(node != null, node != null ? node.NodeID : 0),
+                && SessionMarkItemPlacement.CanTravelWithNode(node != null, nodeId),
         };
     }
 
@@ -963,6 +991,15 @@ internal static class SessionMarkScanner
     /// </summary>
     internal static SessionMarkItemFacts ReadFacts(ItemInLevel item, string terminalKey)
     {
+        SessionMarkItemFacts facts = ReadClassFacts(item, terminalKey);
+        return new SessionMarkItemFacts(facts.IsConsumable, facts.IsResourcePack, facts.IsCarryKey, facts.Key,
+            SafeName(item, true), SafeName(item, false));
+    }
+
+    /// <summary>The classification facts only (the three pickup components and the terminal key); the two display names
+    /// are read separately by <see cref="ReadFacts"/> and by the scan only when a word filter or the key hash needs them.</summary>
+    private static SessionMarkItemFacts ReadClassFacts(ItemInLevel item, string terminalKey)
+    {
         bool consumable = false;
         bool resourcePack = false;
         bool carryKey = false;
@@ -991,7 +1028,7 @@ internal static class SessionMarkScanner
         {
         }
 
-        return new SessionMarkItemFacts(consumable, resourcePack, carryKey, terminalKey, SafeName(item, true), SafeName(item, false));
+        return new SessionMarkItemFacts(consumable, resourcePack, carryKey, terminalKey, null, null);
     }
 
     private static string SafeName(ItemInLevel item, bool publicName)

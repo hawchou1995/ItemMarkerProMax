@@ -1,11 +1,17 @@
 # ItemMarkerProMax
 
-为 GTFO 中已发现的物品和关卡设施显示导航标记的 BepInEx IL2CPP 插件。当前版本 **1.5.5**，基于上游 **Hikaria ItemMarker 1.1.0** 移植并独立维护。
+为 GTFO 中已发现的物品和关卡设施显示导航标记的 BepInEx IL2CPP 插件。当前版本 **1.5.6**，基于上游 **Hikaria ItemMarker 1.1.0** 移植并独立维护。
 
 - Thunderstore：`HawChow-ItemMarkerProMax`
 - 反馈渠道：[qingju.me](https://qingju.me) ｜ 开黑语音频道：[小黑盒语音](https://chat.xiaoheihe.cn/in1wpsjd)
 - 上游项目：[Mamizu1028/GTFO_ItemMarker](https://github.com/Mamizu1028/GTFO_ItemMarker)（作者 Hikaria / Mamizu1028，上游版本 1.1.0，移植基准提交 `5b147221326d48402a874e2f625c63f6ef15b871`）
 - 前置核心：[HawCore](https://github.com/hawchou1995/HawCore)（Thunderstore 包 `HawChow-HawCore-1.3.28`，GUID `HawChow.HawCore`）
+
+## 1.5.6 更新要点
+
+- 无兼容接收端时，共享准备直接按现有能力协议（会话内、非本机、`imnb1` 能力匹配、重试预算允许）筛出接收端；一个接收端都没有时不复制/过滤待共享条目、不分配分块缓冲、不序列化数据报，不编码、不发送，也不递增共享序号，因此不会再报告无接收端时的“截断”。仍先确认会话、发布自身能力并刷新成员名单，不把未知成员当作无接收端。有兼容接收端时仍按原协议编码并逐端发送，线格式、序号递增、重试退避与发送结果保持不变；本地标记的显示、选择与去重不受影响。
+- 首次 NB 扫描减少重复读取与无用计算：选中目标直接复用收集阶段已读出的区 ID、区显示编号、维度与节点 ID；设施维度只在需要判定跨区/跨层或构造选中目标时读取；放置已证明排除的实例不再读取显示名、终端键/标题；物品的公共名/原型名只在带词筛选或终端键为空时读取；设施位置身份只读取一次。目标选择、身份、去重、本地/共享划分与日志字段不变。
+- 版本 1.5.6，依赖保持 `BepInEx-BepInExPack_GTFO-3.2.4` 与 `HawChow-HawCore-1.3.28`，文档链接与图标不变；启动构建标识为 `[DIAG] build: 1.5.6 scan/share prep trim + paced NB visibility + stack-safe custom-data hooks + marker-side bottom anchor + placement diagnostics`。
 
 ## 1.5.5 更新要点
 

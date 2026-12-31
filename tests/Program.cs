@@ -1716,7 +1716,7 @@ Check(pluginHostSource.Contains("bool placementDefault = false;", StringComparis
 int patchAllIndex = pluginHostSource.IndexOf("new Harmony(PluginInfo.GUID).PatchAll(typeof(Plugin).Assembly);", StringComparison.Ordinal);
 int patchBeginIndex = pluginHostSource.IndexOf("[DIAG] startup: harmony patchall begin", StringComparison.Ordinal);
 int patchDoneIndex = pluginHostSource.IndexOf("[DIAG] startup: harmony patchall done", StringComparison.Ordinal);
-Check(pluginHostSource.Contains("[DIAG] build: 1.5.5 paced NB visibility + stack-safe custom-data hooks + marker-side bottom anchor + placement diagnostics", StringComparison.Ordinal)
+Check(pluginHostSource.Contains("[DIAG] build: 1.5.6 scan/share prep trim + paced NB visibility + stack-safe custom-data hooks + marker-side bottom anchor + placement diagnostics", StringComparison.Ordinal)
     && patchBeginIndex > 0 && patchAllIndex > patchBeginIndex && patchDoneIndex > patchAllIndex
     && pluginHostSource.IndexOf("[DIAG] startup: init complete", StringComparison.Ordinal) > patchDoneIndex,
     "the startup banner names this rc2 build, the log brackets Harmony PatchAll, and initialization completion is recorded so a startup failure can be placed");
@@ -2340,6 +2340,40 @@ var lateLink = new NbRecordingLink();
 var lateShare = nbSenderSide.Share(nbShareItems, lateRoster, lateLink);
 Check(lateShare.DatagramsSent == 2 && lateLink.SendCalls == 2, "a peer that joins later gets the next share, and the earlier one was never replayed");
 Check(mixedLink.Sent.All(s => s.Peer != 0x5555UL), "the earlier share never reached the peer that joined afterwards");
+
+// --- 1.5.6: a lobby with no compatible receiver reaches no item filter, no packet buffer and no encoder
+var emptyReceiverLink = new NbRecordingLink();
+var emptyReceiverDispatch = new SessionMarkDispatch { LocalId = 0xD1UL };
+emptyReceiverDispatch.Rotate(0x5153UL);
+var selfOnlyRoster = new[] { new SessionMarkPeer(0xD1UL, true, SessionMarkCapability.Format(0xD1UL, 0x5153UL)) };
+var noReceiverItems = new List<SessionMarkItem>();
+for (int index = 0; index < 60; index++)
+{
+    bool identified = index < 49;
+    noReceiverItems.Add(new SessionMarkItem(7, 0x70 + index % 9, 500 + index, 0, 0x1000UL + (ulong)index, -1,
+        identified ? (((ulong)(index % 3 + 1) << 16) | (ulong)(0x100 + index)) : 0UL,
+        identified ? SessionMarkIdentityKind.PickupReplicator : SessionMarkIdentityKind.None));
+}
+SessionMarkShareResult noReceiverShare = emptyReceiverDispatch.Share(noReceiverItems, selfOnlyRoster, emptyReceiverLink);
+Check(noReceiverShare.PeersConsidered == 1 && noReceiverShare.PeersAddressed == 0 && noReceiverShare.DatagramsSent == 0 && !noReceiverShare.Truncated && emptyReceiverLink.SendCalls == 0,
+    "a roster of this machine alone addresses nobody, sends nothing and reports no truncation");
+emptyReceiverDispatch.Share(noReceiverItems, selfOnlyRoster, emptyReceiverLink);
+long shareBytesBefore = GC.GetAllocatedBytesForCurrentThread();
+for (int call = 0; call < 64; call++)
+    emptyReceiverDispatch.Share(noReceiverItems, selfOnlyRoster, emptyReceiverLink);
+long shareBytesAfter = GC.GetAllocatedBytesForCurrentThread();
+Check(shareBytesAfter == shareBytesBefore, "a share with no compatible receiver allocates nothing for the item filter or the encoded packet (64 calls: " + (shareBytesAfter - shareBytesBefore) + " bytes)");
+var lateJoinLink = new NbRecordingLink();
+var lateJoinedRoster = new[]
+{
+    new SessionMarkPeer(0xD1UL, true, SessionMarkCapability.Format(0xD1UL, 0x5153UL)),
+    new SessionMarkPeer(0xD2UL, true, SessionMarkCapability.Format(0xD2UL, 0x6161UL)),
+};
+SessionMarkShareResult lateJoinedShare = emptyReceiverDispatch.Share(noReceiverItems, lateJoinedRoster, lateJoinLink);
+Check(lateJoinedShare.PeersConsidered == 2 && lateJoinedShare.PeersAddressed == 1 && lateJoinedShare.DatagramsSent == 1 && lateJoinLink.SendCalls == 1
+    && SessionMarkWire.TryDecode(lateJoinLink.Sent[0].Payload, lateJoinLink.Sent[0].Payload.Length, out SessionMarkPacket lateJoinedPacket)
+    && lateJoinedPacket.Items.Length == 49 && lateJoinedPacket.Items.All(i => i.IsIdentified),
+    "a receiver that joins after a receiverless share gets the current 49-entry scan and nothing stale was queued");
 
 // --- the recipient's own random value is the gate
 var receiverLink = new NbRecordingLink();
@@ -3545,6 +3579,15 @@ Check(scannerSource.Contains("int nodeDimension = node != null ? DimensionIndex(
     && scannerSource.Contains("&& nodeDimension >= 0", StringComparison.Ordinal)
     && scannerSource.Contains("&& facilityDimension >= 0", StringComparison.Ordinal),
     "a dimension this machine cannot read is not treated as a contradiction, and the proof keeps the real position");
+Check(scannerSource.Contains("ReadClassFacts(", StringComparison.Ordinal) && scannerSource.Contains("if (!plan.All || string.IsNullOrEmpty(facts.Key))", StringComparison.Ordinal),
+    "the scan reads an item's public / archetype names only when a word filter or an empty terminal key can use them");
+Check(Regex.Matches(scannerSource, @"if \(!zoneProven \|\| dimensionContradicts\)").Count == 2,
+    "placement alone refusing an instance skips its display text and word test on both the item and the facility path");
+Check(scannerSource.Contains("int zoneId = zone != null ? zone.ID : targetZoneId;", StringComparison.Ordinal)
+    && scannerSource.Contains("int zoneNumber = zone == null || zoneId == targetZoneId ? targetZoneNumber : DisplayNumber(zone);", StringComparison.Ordinal)
+    && scannerSource.Contains("? (nodeDimension >= 0 ? nodeDimension : DimensionIndex(node))", StringComparison.Ordinal)
+    && scannerSource.Contains("&& SessionMarkItemPlacement.CanTravelWithNode(node != null, nodeId)", StringComparison.Ordinal),
+    "a selected target reuses the zone id, display number, dimension and node id its collector already read instead of reading them again");
 Check(runtimeSource.Contains("if (dimension < 0)", StringComparison.Ordinal)
     && runtimeSource.Contains("dimension = SessionMarkScanner.DimensionIndex(target);", StringComparison.Ordinal),
     "a command whose origin node cannot prove a floor asks the zone it stands in, instead of scanning floor 0");
@@ -4758,8 +4801,9 @@ Check(scannerSource.Contains("state.status == ePickupItemStatus.PlacedInLevel &&
 Check(SessionMarkItemPlacement.CanTravelWithNode(true, 12345) && !SessionMarkItemPlacement.CanTravelWithNode(true, 0)
     && !SessionMarkItemPlacement.CanTravelWithNode(false, 0),
     "an entry whose own node answers id 0 never travels - the wire would read it as 'no node' - while a real node id does");
-Check(scannerSource.Contains("SessionMarkItemPlacement.CanTravelWithNode(node != null, node != null ? node.NodeID : 0)", StringComparison.Ordinal),
-    "the scan withholds exactly the node-id-0 entries from the wire and keeps their local mark and visibility");
+Check(scannerSource.Contains("int nodeId = node != null ? node.NodeID : 0;", StringComparison.Ordinal)
+    && scannerSource.Contains("SessionMarkItemPlacement.CanTravelWithNode(node != null, nodeId)", StringComparison.Ordinal),
+    "the scan withholds exactly the node-id-0 entries from the wire and keeps their local mark and visibility, reading the node id once");
 Check(SessionMarkItemPlacement.ContainerOwns(true, true, false) && SessionMarkItemPlacement.ContainerOwns(true, false, true)
     && !SessionMarkItemPlacement.ContainerOwns(true, false, false) && !SessionMarkItemPlacement.ContainerOwns(false, true, true),
     "a container node is only used while the instance really hangs under that container or under one of its storage slots");

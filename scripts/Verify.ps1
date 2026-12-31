@@ -21,7 +21,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Automated tests failed' }
 
 Write-Output '--- package identity'
 $m = Get-Content (Join-Path $root 'Thunderstore\manifest.json') -Raw | ConvertFrom-Json
-if ($m.name -ne 'ItemMarkerProMax' -or $m.version_number -ne '1.5.5') { throw 'Package identity mismatch' }
+if ($m.name -ne 'ItemMarkerProMax' -or $m.version_number -ne '1.5.6') { throw 'Package identity mismatch' }
 if (@($m.dependencies).Count -ne 2 -or $m.dependencies[0] -ne 'BepInEx-BepInExPack_GTFO-3.2.4' -or $m.dependencies[1] -ne 'HawChow-HawCore-1.3.28') { throw 'Package must depend on BepInExPack_GTFO 3.2.4 and HawChow-HawCore-1.3.28' }
 Write-Output '--- shipped assets'
 $definitions = Get-Content (Join-Path $root 'Settings\ItemInLevelMarkerDefinitions.json') -Raw | ConvertFrom-Json -AsHashtable

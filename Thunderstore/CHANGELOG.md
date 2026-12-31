@@ -1,5 +1,13 @@
 # 更新日志
 
+## 1.5.6 — 2026-12-31
+
+- **共享准备**：没有兼容接收端时，跳过共享准备中的条目过滤、分块缓冲与线格式序列化（仍先按现有能力协议确认会话、发布自身能力并刷新成员名单，不把未知当作无接收端）；此时不编码、不发送，也不递增共享序号，因此无接收端时不再报告“截断”。有兼容接收端时仍按原协议编码并逐端发送，发送内容、序号递增、重试退避与接收端结果保持不变；本地标记的显示、选择与去重不受影响。
+- **首次 NB 扫描**：选中目标复用收集阶段已读出的区 ID、区显示编号、维度与节点 ID，减少重复读取；放置已排除的实例跳过显示名与键读取；物品的公共名/原型名只在带词筛选或终端键为空时读取；设施位置身份只读取一次。目标选择、身份、去重与日志字段保持不变。
+- 启动日志构建标识为 `[DIAG] build: 1.5.6 scan/share prep trim + paced NB visibility + stack-safe custom-data hooks + marker-side bottom anchor + placement diagnostics`；`scripts/Verify-NativeIndexLogs.py` 默认验收目标同步为 1.5.6，保留 1.5.4-rc2 legacy 契约。
+- 依赖仍为 `BepInEx-BepInExPack_GTFO-3.2.4` 与 `HawChow-HawCore-1.3.28`，文档链接与图标不变。
+- 反馈渠道：[qingju.me](https://qingju.me) ｜ 开黑语音频道：[小黑盒语音](https://chat.xiaoheihe.cn/in1wpsjd)。
+
 ## 1.5.5 — 2026-12-30
 
 - **1.5.5（尚未双端实机验证，无性能改善数字结论）**：1.5.4 已在插件启动加载时读取图标，并在进关电梯后段按原生列表分帧补索引；1.5.5 进一步把 NB 新增标记的显示分摊到多帧，并增加有界计时。尚未实机验证，不承诺实际改善。启动日志构建标识为 `[DIAG] build: 1.5.5 paced NB visibility + stack-safe custom-data hooks + marker-side bottom anchor + placement diagnostics`，可与 1.5.4-rc1/rc2 区分。

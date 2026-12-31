@@ -148,6 +148,21 @@ public sealed class SessionMarkDispatch
     // scan that a newer one has already superseded. A machine without this mod is never in here: it never publishes the
     // capability and is therefore never addressed.
     private readonly SessionMarkRetryTable _retry = new();
+    private readonly struct Recipient
+    {
+        internal Recipient(ulong peerId, ulong nonce)
+        {
+            PeerId = peerId;
+            Nonce = nonce;
+        }
+
+        internal ulong PeerId { get; }
+
+        internal ulong Nonce { get; }
+    }
+
+    // Reused per share so a lobby with no installed receiver allocates nothing for the item filter or the packet.
+    private readonly List<Recipient> _recipients = new(4);
     private uint _sequence;
 
     /// <summary>Id of this machine as the transport sees it; 0 until the transport resolved it.</summary>
@@ -191,25 +206,11 @@ public sealed class SessionMarkDispatch
         if (items == null || items.Count == 0 || peers == null || peers.Count == 0)
             return new SessionMarkShareResult(considered, 0, 0, false);
 
-        // Only entries that carry a real cross-machine identity ever travel; the rest stay a local mark and are reported
-        // by the scanner, never silently turned into a wrong entry for somebody else.
-        var identified = new List<SessionMarkItem>(items.Count);
-        for (int index = 0; index < items.Count; index++)
-        {
-            if (items[index].IsIdentified)
-                identified.Add(items[index]);
-        }
-
-        if (identified.Count == 0)
-            return new SessionMarkShareResult(considered, 0, 0, false);
-
+        // The recipients are picked first, with the same published-capability rule the send loop always used. A lobby
+        // with no installed receiver then needs no item filter, no chunk buffer and no serialization at all: nothing
+        // can travel, so the scan's entries are never copied or encoded.
         _retry.BeginCommand();
-        _sequence++;
-        var chunks = new List<byte[]>(4);
-        bool truncated = !SessionMarkWire.TryEncodeChunks(LocalId, 0UL, _sequence, identified, chunks);
-
-        int addressed = 0;
-        int sent = 0;
+        _recipients.Clear();
         for (int index = 0; index < peers.Count; index++)
         {
             SessionMarkPeer peer = peers[index];
@@ -231,13 +232,40 @@ public sealed class SessionMarkDispatch
             if (!_retry.ShouldAttempt(peer.Id))
                 continue;
 
+            _recipients.Add(new Recipient(peer.Id, peerNonce));
+        }
+
+        if (_recipients.Count == 0)
+            return new SessionMarkShareResult(considered, 0, 0, false);
+
+        // Only entries that carry a real cross-machine identity ever travel; the rest stay a local mark and are reported
+        // by the scanner, never silently turned into a wrong entry for somebody else.
+        var identified = new List<SessionMarkItem>(items.Count);
+        for (int index = 0; index < items.Count; index++)
+        {
+            if (items[index].IsIdentified)
+                identified.Add(items[index]);
+        }
+
+        if (identified.Count == 0)
+            return new SessionMarkShareResult(considered, 0, 0, false);
+
+        _sequence++;
+        var chunks = new List<byte[]>(4);
+        bool truncated = !SessionMarkWire.TryEncodeChunks(LocalId, 0UL, _sequence, identified, chunks);
+
+        int addressed = 0;
+        int sent = 0;
+        for (int index = 0; index < _recipients.Count; index++)
+        {
+            Recipient recipient = _recipients[index];
             addressed++;
             int accepted = 0;
             for (int chunk = 0; chunk < chunks.Count; chunk++)
             {
                 // The recipient's value is written per peer, so every addressed machine is asked with its own value.
-                byte[] payload = SessionMarkWire.WithRecipientNonce(chunks[chunk], peerNonce);
-                if (!link.Send(peer.Id, payload))
+                byte[] payload = SessionMarkWire.WithRecipientNonce(chunks[chunk], recipient.Nonce);
+                if (!link.Send(recipient.PeerId, payload))
                     continue;
 
                 sent++;
@@ -246,9 +274,9 @@ public sealed class SessionMarkDispatch
 
             // Nothing arrived for this peer: it spends one attempt and backs off instead of being abandoned.
             if (accepted == 0)
-                _retry.NoteRefused(peer.Id, peerNonce);
+                _retry.NoteRefused(recipient.PeerId, recipient.Nonce);
             else
-                _retry.NoteAccepted(peer.Id);
+                _retry.NoteAccepted(recipient.PeerId);
         }
 
         return new SessionMarkShareResult(considered, addressed, sent, truncated);
